@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
-- **Spec 0.5 draft** (additive): label trust. Labels are the publisher's claims and are only ever raised after publishing (§3). A bus checks labels with deterministic checks that use no model (secret material, undefined fields in fixed-shape envelopes, operator floors), records `osa.sensitivity` and `osa.label_checks`, writes a `relabel` audit record (§8) and handles raised envelopes as strict; the spec states what the checks cannot find. Recommendations (§6.11): reversibility is a claim, `undo` is expected for reversible actions, consumers show destructive commands as not reversible, and a new `undone` state with `undo_result` lets publishers learn which claims hold. §11: wrong labels. Schemas `envelope`, `recommendation` and `audit` updated; `envelopes_v0_5` gains schema and handling cases. Prompted by a question on who sets the reversible flag and the sensitivity label.
+## 0.5.1 (package), 2026-11-28
+The package serves spec 0.5 (draft) with label trust added.
+- **Spec 0.5 draft** (additive): label trust. Labels are the publisher's claims and are only ever raised after publishing (§3). A bus checks labels with deterministic checks that use no model (secret material, undefined fields in fixed-shape envelopes, operator floors), records `osa.sensitivity` and `osa.label_checks`, writes a `relabel` audit record (§8) and handles raised envelopes as strict; the spec states what the checks cannot find. Recommendations (§6.11): reversibility is a claim, `undo` is expected for reversible actions, consumers show destructive commands as not reversible, and a new `undone` state with `undo_result` lets publishers learn which claims hold. §11: wrong labels. Schemas `envelope`, `recommendation` and `audit` updated; `envelopes_v0_5` gains schema and handling cases. Proposal: issue #20, pull request #21.
 
 ## 0.5.0 (package), 2026-11-23
 The package serves spec 0.5 (draft), which includes everything from 0.4.
