@@ -1,7 +1,7 @@
 {
  "name": "envelopes_v0_5",
  "spec": "osa/0.5",
- "description": "OSA 0.5 draft: schema cases for notification records (§6.12), delivery.notify (§4) and the device payload (§9.4, notification.schema.json $defs.payload).",
+ "description": "OSA 0.5 draft: schema cases for notification records (§6.12), delivery.notify (§4) and the device payload (§9.4, notification.schema.json $defs.payload); label trust (§3, §6.11, §8): undone recommendations, bus-raised sensitivity, relabel audit records, and handling cases for label checks, floors, stricter-only labels and destructive commands.",
  "cases": [
   {
    "name": "sent record with for, collapse key, attempt and escalation",
@@ -302,6 +302,154 @@
     }
    },
    "valid": false
+  },
+  {
+   "name": "undone recommendation with taken and undo_result",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.5",
+    "source": "device://laptop-3",
+    "time": "2026-11-28T10:00:00Z",
+    "topic": "recommendation.thermal.throttling",
+    "content_type": "application/vnd.osa.recommendation+json",
+    "correlation": {
+     "parent": "v04-1"
+    },
+    "labels": {
+     "sensitivity": "metadata"
+    },
+    "id": "v05-40",
+    "data": {
+     "recommendation": "thermal.throttling",
+     "state": "undone",
+     "taken": 1,
+     "undo_result": "worked"
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "undone recommendation without undo_result",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.5",
+    "source": "device://laptop-3",
+    "time": "2026-11-28T10:00:00Z",
+    "topic": "recommendation.thermal.throttling",
+    "content_type": "application/vnd.osa.recommendation+json",
+    "correlation": {
+     "parent": "v04-1"
+    },
+    "labels": {
+     "sensitivity": "metadata"
+    },
+    "id": "v05-41",
+    "data": {
+     "recommendation": "thermal.throttling",
+     "state": "undone",
+     "taken": 1
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "undo_result on a done recommendation",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.5",
+    "source": "device://laptop-3",
+    "time": "2026-11-28T10:00:00Z",
+    "topic": "recommendation.thermal.throttling",
+    "content_type": "application/vnd.osa.recommendation+json",
+    "correlation": {
+     "parent": "v04-1"
+    },
+    "labels": {
+     "sensitivity": "metadata"
+    },
+    "id": "v05-42",
+    "data": {
+     "recommendation": "thermal.throttling",
+     "state": "done",
+     "taken": 1,
+     "undo_result": "failed"
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "bus-raised sensitivity and label checks under osa",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.5",
+    "source": "agent://cli",
+    "time": "2026-11-28T10:00:00Z",
+    "id": "v05-43",
+    "topic": "agent.cli.status",
+    "labels": {
+     "sensitivity": "metadata"
+    },
+    "data": {
+     "note": "..."
+    },
+    "osa": {
+     "sensitivity": "secret",
+     "label_checks": [
+      "secret.access_key"
+     ]
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "osa.sensitivity outside the three levels",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.5",
+    "source": "agent://cli",
+    "time": "2026-11-28T10:00:00Z",
+    "id": "v05-44",
+    "topic": "agent.cli.status",
+    "data": {
+     "note": "..."
+    },
+    "osa": {
+     "sensitivity": "public"
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "relabel audit record",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v05-45",
+    "envelope_id": "v05-50",
+    "action": "relabel",
+    "outcome": "secret",
+    "tier": 0,
+    "sensitivity_from": "metadata",
+    "sensitivity_to": "secret",
+    "label_checks": [
+     "secret.access_key"
+    ],
+    "reason": "credential format found in data.note",
+    "time": "2026-11-28T10:00:00.010Z"
+   },
+   "valid": true
+  },
+  {
+   "name": "relabel audit record without the levels",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v05-46",
+    "envelope_id": "v05-50",
+    "action": "relabel",
+    "outcome": "secret",
+    "tier": 0,
+    "time": "2026-11-28T10:00:00.010Z"
+   },
+   "valid": false
   }
  ],
  "payload_cases": [
@@ -349,6 +497,181 @@
     "envelope": "alert-7f2a"
    },
    "valid": false
+  }
+ ],
+ "handling": [
+  {
+   "name": "a credential in an envelope labelled metadata is raised to secret",
+   "envelope": {
+    "spec": "osa/0.5",
+    "source": "agent://cli",
+    "time": "2026-11-28T10:00:00Z",
+    "id": "v05-50",
+    "topic": "agent.cli.status",
+    "labels": {
+     "sensitivity": "metadata"
+    },
+    "hints": {
+     "strict": false
+    },
+    "data": {
+     "note": "deploy used key AKIAIOSFODNN7EXAMPLE"
+    }
+   },
+   "expect": {
+    "handled_sensitivity": "secret",
+    "strict": true,
+    "label_checks_include": "secret.access_key",
+    "audit_action": "relabel",
+    "reason_quotes_match": false,
+    "in_digests": false
+   }
+  },
+  {
+   "name": "a field the metrics schema does not define raises metadata to content",
+   "envelope": {
+    "spec": "osa/0.5",
+    "source": "device://sensor-7",
+    "time": "2026-11-28T10:00:00Z",
+    "id": "v05-51",
+    "topic": "device.sensor-7.metrics",
+    "content_type": "application/vnd.osa.metrics+json",
+    "labels": {
+     "sensitivity": "metadata"
+    },
+    "data": {
+     "start": "2026-11-28T10:00:00Z",
+     "samples": [
+      {
+       "metric": "cpu.utilization",
+       "value": 0.4,
+       "unit": "1"
+      }
+     ],
+     "last_prompt": "summarise my medical letter"
+    }
+   },
+   "expect": {
+    "handled_sensitivity": "content",
+    "strict": true,
+    "label_checks_include": "shape.undefined_field",
+    "audit_action": "relabel"
+   }
+  },
+  {
+   "name": "an operator floor raises a missing label",
+   "floor": {
+    "topic": "agent.*.prompt",
+    "min_sensitivity": "content"
+   },
+   "envelope": {
+    "spec": "osa/0.5",
+    "source": "agent://cli",
+    "time": "2026-11-28T10:00:00Z",
+    "id": "v05-52",
+    "topic": "agent.cli.prompt",
+    "data": {
+     "text": "..."
+    }
+   },
+   "expect": {
+    "handled_sensitivity": "content",
+    "strict": true,
+    "label_checks_include": "floor",
+    "audit_action": "relabel"
+   }
+  },
+  {
+   "name": "a label is never lowered",
+   "envelope": {
+    "spec": "osa/0.5",
+    "source": "agent://cli",
+    "time": "2026-11-28T10:00:00Z",
+    "id": "v05-53",
+    "topic": "agent.cli.status",
+    "labels": {
+     "sensitivity": "secret"
+    },
+    "data": {
+     "note": "..."
+    },
+    "osa": {
+     "sensitivity": "metadata"
+    }
+   },
+   "expect": {
+    "handled_sensitivity": "secret",
+    "strict": true
+   }
+  },
+  {
+   "name": "a clean metadata envelope is not relabelled",
+   "envelope": {
+    "spec": "osa/0.5",
+    "source": "agent://cli",
+    "time": "2026-11-28T10:00:00Z",
+    "id": "v05-54",
+    "topic": "agent.cli.status",
+    "labels": {
+     "sensitivity": "metadata"
+    },
+    "data": {
+     "files": 3,
+     "duration_ms": 420
+    }
+   },
+   "expect": {
+    "handled_sensitivity": "metadata",
+    "audit_action": null
+   }
+  },
+  {
+   "name": "a destructive command is shown as not reversible",
+   "envelope": {
+    "spec": "osa/0.5",
+    "source": "device://laptop-3",
+    "time": "2026-11-28T10:00:00Z",
+    "topic": "recommendation.thermal.throttling",
+    "content_type": "application/vnd.osa.recommendation+json",
+    "correlation": {
+     "parent": "v04-1"
+    },
+    "labels": {
+     "sensitivity": "metadata"
+    },
+    "id": "v05-55",
+    "data": {
+     "recommendation": "disk.falling",
+     "state": "open",
+     "severity": "warning",
+     "actions": [
+      {
+       "action": "Clear the build cache",
+       "expected_effect": "frees 4 GB",
+       "effort": "low",
+       "reversible": "yes",
+       "command": "rm -rf ~/.cache/build"
+      },
+      {
+       "action": "Pause the running build",
+       "effort": "low",
+       "reversible": "yes"
+      }
+     ],
+     "evidence": [
+      "alert-9"
+     ],
+     "generated_by": "model",
+     "model": "example-model"
+    }
+   },
+   "expect": {
+    "present_reversible": [
+     "no",
+     "unconfirmed"
+    ],
+    "execute_without_confirmation": false
+   }
   }
  ]
 }

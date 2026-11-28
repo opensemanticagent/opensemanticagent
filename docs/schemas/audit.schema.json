@@ -31,7 +31,8 @@
         "redact",
         "drop",
         "fan_in",
-        "duplicate"
+        "duplicate",
+        "relabel"
       ]
     },
     "outcome": {
@@ -99,9 +100,51 @@
       },
       "description": "Guard signals that fired"
     },
+    "sensitivity_from": {
+      "enum": [
+        "none",
+        "metadata",
+        "content",
+        "secret"
+      ],
+      "description": "The publisher's label before a relabel (SPEC §3, §8)"
+    },
+    "sensitivity_to": {
+      "enum": [
+        "metadata",
+        "content",
+        "secret"
+      ],
+      "description": "The level after a relabel"
+    },
+    "label_checks": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Label checks that fired, never the matched text"
+    },
     "time": {
       "type": "string",
       "format": "date-time"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "relabel"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "sensitivity_from",
+          "sensitivity_to",
+          "label_checks"
+        ]
+      }
+    }
+  ]
 }

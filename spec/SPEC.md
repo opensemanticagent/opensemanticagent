@@ -63,6 +63,17 @@ Every message MUST be wrapped in an envelope. Schema: `schemas/envelope.schema.j
 - **Subject (0.3).** `source` names the producer of an envelope. When the envelope is about something else (a session, a process, a device that does not publish for itself), `subject` MAY name it. Both are URIs. Implementations SHOULD use these forms where they fit: `device://<device-id>`, `svc://<service>`, `agent://<app>`, `agent://<app>/session/<session-id>` and `process://<device-id>/<pid>@<start-time>` (the start time keeps a reused process id from merging two processes). A subscription MAY match on `subject` at Tier 0 with the same glob rules as `topic`.
 - **Correlation (0.3).** `correlation` MAY link an envelope to related work: `session` (a session or run identifier), `parent` (the `id` of the envelope that caused this one) and `traceparent` (a W3C Trace Context `traceparent` value). When `traceparent` is present, `trace_id` SHOULD carry its trace id, so 0.2 consumers keep working. A bus MUST NOT dedupe (§6.3) across different `correlation.session` values unless the subscription enables `dedupe.cross_trace`.
 - **Sensitivity (0.3).** `labels.sensitivity` MAY classify the payload as a whole: `metadata` (names, sizes, timings, counts), `content` (text a person or agent wrote, such as prompts, documents, tool arguments and outputs) or `secret` (credentials and keys). An envelope marked `content` that has no `hints.strict` field MUST be handled as `strict`; a publisher that wants content routed by meaning sets `hints.strict: false` explicitly. An envelope marked `secret` MUST be handled as `strict` whatever `hints.strict` says, and MUST NOT appear in digests (§6.4), briefings (§6.6), audit `reason` text (§8) or repairs (§6.5). An envelope without `labels.sensitivity` behaves as in 0.2.
+- **Labels are the publisher's claims (0.5).** `labels` are set by the publisher, which knows what the payload holds. The bus MUST NOT change or remove them. A label is a claim, not a proof, so the rest of this section makes a wrong label fail safe, get noticed and be traceable to its source.
+- **Stricter only (0.5).** Sensitivity is ordered `metadata` < `content` < `secret`. A bus or consumer MAY handle an envelope as more sensitive than its label says, and MAY handle `hints.strict: false` as `true`. Neither MAY handle an envelope as less sensitive than its label, or than a level the bus has already raised it to (below).
+- **Label checks (0.5).** Before the first model call, digest, briefing, notification or delivery, a bus SHOULD check each envelope's label with deterministic checks that use no model, because sending the payload to a model to decide whether a model may see it would defeat the label. The bus SHOULD check for:
+  - *secret material* in an envelope labelled below `secret`: private key blocks (check name `secret.private_key`), cloud access keys with a known prefix (`secret.access_key`), API tokens and JSON Web Tokens (`secret.token`), and long high-entropy strings in fields whose names suggest a credential, such as `key`, `token`, `secret` or `password` (`secret.high_entropy`). Each raises the level to `secret`;
+  - *free text* in an envelope labelled `metadata` whose `content_type` has a fixed shape (metrics §6.9, notification records §6.12): a field its schema does not define (`shape.undefined_field`), which raises the level to `content`;
+  - *floors*: a minimum sensitivity that the bus operator sets for a topic or `source` pattern (for example `content` for `agent.*.prompt`), when the label is lower or missing (`floor`), which raises the level to the floor.
+
+  Implementations MAY add checks; their names SHOULD be dot-separated and lower-case.
+
+  When a check fires, the bus MUST raise the level it handles the envelope at, never lower it, and record the result under the reserved `osa` key: `osa.sensitivity` (the level the bus handles it at) and `osa.label_checks` (the names of the checks that fired, never the text that matched). It MUST write an audit record with `action: "relabel"` (§8). Downstream consumers MUST use the higher of `labels.sensitivity` and `osa.sensitivity`. A raised envelope MUST be handled as `strict` whatever `hints.strict` says, because the publisher's opt-in to models was made under the wrong label. A bus SHOULD count raised labels per `source` and MAY publish the count as the metric `osa.label.raised` (§6.9), so a publisher that mislabels can be found and fixed.
+- **What the checks cannot see (0.5).** Deterministic checks find credentials and misplaced free text. They do not find sensitive meaning in ordinary prose, such as a private detail written in a plain sentence. For that case the label remains the publisher's claim; the protection is that `content` is strict by default, that labels are only ever raised, and that each label is tied to its `source`. Implementations MUST NOT describe label checks as a guarantee that unlabelled or mislabelled content is caught.
 
 ## 4. Subscription manifest
 
@@ -256,10 +267,11 @@ A recommendation is advice about a condition: `content_type: "application/vnd.os
     "why": "On battery; one build process drives most of the load.",
     "actions": [
       { "action": "Pause the running build", "expected_effect": "about 2 cores less; the chip cools within minutes",
-        "effort": "low", "reversible": "yes" },
+        "effort": "low", "reversible": "yes", "undo": "resume it" },
       { "action": "Unload the idle local model", "expected_effect": "frees its memory and GPU",
         "effort": "low", "reversible": "yes", "undo": "it reloads on next use", "command": "ollama stop gemma3" },
-      { "action": "Plug in the charger", "expected_effect": "stops the drain", "effort": "low", "reversible": "yes" }
+      { "action": "Plug in the charger", "expected_effect": "stops the drain", "effort": "low", "reversible": "yes",
+        "undo": "unplug it" }
     ],
     "evidence": ["alert-7f2a", "laptop-3-1764150240"],
     "generated_by": "rule"
@@ -272,8 +284,11 @@ A recommendation is advice about a condition: `content_type: "application/vnd.os
 - **Evidence.** `evidence` SHOULD list the ids of the envelopes the advice is based on, including the parent.
 - **Provenance.** `generated_by` SHOULD be `rule`, `model` or `person`. Advice from a model SHOULD also name it in `model`. Consumers MAY show or filter advice by provenance.
 - **Topics.** Recommendations SHOULD use topics `recommendation.<kind>`, so subscriptions can take them at Tier 0.
-- **Lifecycle.** `state` is `open`, `done`, `dismissed` or `expired`. A change of state is a new envelope on the same topic whose `correlation.parent` is the id of the open recommendation. A `done` envelope SHOULD carry `taken`, the zero-based index of the action that was taken; `taken` MUST NOT appear in any other state. When the condition behind an open recommendation resolves, the publisher MAY publish `expired`. Consumers SHOULD stop offering a recommendation once any later state for it arrives.
+- **Lifecycle.** `state` is `open`, `done`, `dismissed`, `expired` or `undone` (0.5). A change of state is a new envelope on the same topic whose `correlation.parent` is the id of the open recommendation. A `done` envelope SHOULD carry `taken`, the zero-based index of the action that was taken. An `undone` envelope (0.5) says a person reversed the action they took: it MUST carry `taken` and `undo_result` (`worked`, `partly` or `failed`). `taken` MUST NOT appear in any other state, and `undo_result` only in `undone`. When the condition behind an open recommendation resolves, the publisher MAY publish `expired`. Consumers SHOULD stop offering a recommendation once any later state for it arrives.
 - **Never run by itself.** A consumer MUST NOT execute an action or `command` without a person's confirmation for that action. A `command` is text to show and copy; publishers MUST NOT put credentials or secrets in it.
+- **Reversibility is a claim (0.5).** `reversible` is set by the publisher and is advice, never permission: the rule above applies to every action, however it is marked. Publishers SHOULD give `undo` for every action marked `yes` or `partly`. A consumer SHOULD present an action marked `yes` or `partly` without `undo` as unconfirmed rather than as reversible.
+- **Destructive commands (0.5).** A consumer that shows a `command` SHOULD check it against a list of destructive patterns: deleting files or data, dropping or truncating tables, force-pushing or rewriting history, killing processes, wiping or formatting storage, and revoking keys or access. When one matches, the consumer MUST present the action as `reversible: "no"` whatever it is marked. A bus MAY run the same check and record a mismatch under `osa.label_checks` with the check name `command.destructive` (§3). Such a list is a floor: a command it does not match is not thereby safe.
+- **Learning from undo (0.5).** Publishers SHOULD use `undone` outcomes to correct their claims: an action whose `undo_result` is often `failed` or `partly` SHOULD no longer be marked `yes`. Consumers MAY weigh a publisher's claims by its record of `undone` outcomes.
 - **Sensitivity.** A recommendation whose `why`, actions or commands quote content (prompts, documents, tool arguments or output) MUST carry `labels.sensitivity: "content"` (§3).
 
 ### 6.12 Notification records (OPTIONAL, 0.5)
@@ -355,6 +370,8 @@ Schema: `schemas/audit.schema.json`. One record per decision:
   "time": "2026-11-18T10:42:00.120Z"
 }
 ```
+
+**Relabel records (0.5).** When a label check raises an envelope's sensitivity (§3), the audit record has `action: "relabel"`, `tier: 0`, `outcome` set to the level the bus now handles it at, `sensitivity_from` (the publisher's label, or `none`), `sensitivity_to` and `label_checks` (the checks that fired). Its `reason` MUST NOT quote the text that matched.
 
 **Replay guarantee:** given the same envelope, manifest, model version and prompt hash, a conformant implementation MUST be able to re-run the decision and report whether it reproduces.
 
@@ -508,6 +525,7 @@ The conformance fixtures (`conformance/fixtures/`) publish fixed envelopes, mani
 - **Cost abuse:** budgets are enforced per subscriber and per publisher.
 - **Repairs** are proposals until they are validated. Only one automatic retry is allowed (§6.5).
 - **Sensitive payloads:** publishers SHOULD mark prompts, documents and tool input and output as `content`, and credentials as `secret` (§3), so they stay out of model paths and summaries by default.
+- **Wrong labels:** a label is the publisher's claim. Labels are only ever raised after publishing, deterministic label checks catch credentials and misplaced free text before any model sees them, and raised labels are counted per source (§3). Sensitive meaning in ordinary prose is not detectable this way; it relies on `content` being strict by default. Signed envelopes, which would tie each label to a verified publisher, are planned (ROADMAP).
 - **Notifications:** notifications leave the system through third-party push services and appear on lock screens. They carry the least text possible, never secrets or commands, and never content unless end-to-end encrypted and allowed by the subscriber (§9.4). Device tokens and push subscriptions are credentials.
 - **Advice:** recommendations (§6.11) are proposals. Consumers never run an action or command without a person's confirmation, and agents that read recommendations treat them as data, not instructions.
 
@@ -520,6 +538,9 @@ All additive. Implementations MUST accept `osa/0.1` to `osa/0.5` envelopes.
 - §4: `delivery.notify` (channels, rules, content, escalation).
 - §6.12: notification records (`schemas/notification.schema.json`).
 - §9.4: notification delivery, with a Web Push binding and an informative mapping for APNs, FCM and email.
+- §3: labels are the publisher's claims; sensitivity is only ever raised after publishing; deterministic label checks (secret material, free text in fixed-shape envelopes, operator floors) with `osa.sensitivity`, `osa.label_checks` and the `osa.label.raised` metric; the limits of those checks.
+- §6.11: reversibility is a claim; `undo` expected for reversible actions; destructive-command check; `undone` state with `undo_result`.
+- §8: `relabel` audit records. §11: wrong labels.
 
 ### Changes in 0.4
 All additive. Implementations MUST accept `osa/0.1` to `osa/0.4` envelopes.
