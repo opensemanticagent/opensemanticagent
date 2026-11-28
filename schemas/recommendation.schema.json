@@ -18,7 +18,8 @@
         "open",
         "done",
         "dismissed",
-        "expired"
+        "expired",
+        "undone"
       ]
     },
     "for": {
@@ -94,6 +95,14 @@
     "taken": {
       "type": "integer",
       "minimum": 0
+    },
+    "undo_result": {
+      "enum": [
+        "worked",
+        "partly",
+        "failed"
+      ],
+      "description": "Whether reversing the taken action worked (0.5, §6.11)"
     }
   },
   "allOf": [
@@ -120,7 +129,39 @@
       "then": {
         "properties": {
           "state": {
-            "const": "done"
+            "enum": [
+              "done",
+              "undone"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "state": {
+            "const": "undone"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "taken",
+          "undo_result"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "undo_result"
+        ]
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "const": "undone"
           }
         }
       }

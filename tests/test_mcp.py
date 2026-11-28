@@ -110,6 +110,27 @@ class McpTest(unittest.TestCase):
         self.assertIn("notification", tool("osa_get_schema", name="notification")["structuredContent"]["$id"])
         self.assertTrue(tool("osa_search_spec", query="Never a command")["structuredContent"])
 
+    def test_v0_5_label_trust_cases(self):
+        fx = tool("osa_get_fixture", name="envelopes_v0_5")["structuredContent"]
+        text = tool("osa_get_section", section="3")["structuredContent"]["text"]
+        order = ["metadata", "content", "secret"]
+        for h in fx["handling"]:  # valid envelopes, and expectations that follow the stricter-only rule
+            env = h["envelope"]
+            self.assertTrue(spec.validate("envelope", env)["valid"], (h["name"], spec.validate("envelope", env)["errors"]))
+            want = h["expect"].get("handled_sensitivity")
+            if want:
+                for given in (env.get("labels", {}).get("sensitivity"), env.get("osa", {}).get("sensitivity")):
+                    if given:
+                        self.assertGreaterEqual(order.index(want), order.index(given), h["name"])
+            check = h["expect"].get("label_checks_include")
+            if check:
+                self.assertIn(f"`{check}`", text, check)  # every check a fixture expects is named in §3
+        rec = spec.validate("recommendation", {"recommendation": "x", "state": "undone", "taken": 0, "undo_result": "worked"})
+        self.assertTrue(rec["valid"], rec["errors"])
+        self.assertFalse(spec.validate("recommendation", {"recommendation": "x", "state": "open",
+                                                          "actions": [{"action": "a"}], "undo_result": "failed"})["valid"])
+        self.assertTrue(tool("osa_search_spec", query="Stricter only")["structuredContent"]["matches"])
+
     def test_stdio(self):
         out = io.StringIO()
         mcp.serve(io.StringIO('{"jsonrpc":"2.0","id":1,"method":"ping"}\nnot json\n'), out)

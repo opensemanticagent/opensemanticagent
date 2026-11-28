@@ -113,6 +113,22 @@
         },
         "window": {
           "type": "string"
+        },
+        "sensitivity": {
+          "enum": [
+            "metadata",
+            "content",
+            "secret"
+          ],
+          "description": "The level the bus handles the envelope at after label checks; never lower than labels.sensitivity (0.5, §3)"
+        },
+        "label_checks": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Names of the label checks that fired, never the matched text (0.5, §3)"
         }
       }
     },
