@@ -32,6 +32,24 @@ def normalise(fact, equivalences=()):
     return s
 
 
+def record_hash(r):
+    if r.get("tombstone"):
+        return r["record_hash"]
+    return "sha256:" + hashlib.sha256(json.dumps(r, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+                                      .encode()).hexdigest()
+
+
+def check_chain(records):
+    """A reference for §15.3: seq from 1 with no gaps, and each prev_hash the record hash of the record before.
+    Returns (valid, seq of the first record that fails)."""
+    prev = None
+    for i, r in enumerate(records, 1):
+        if r["seq"] != i or r.get("prev_hash") != (record_hash(prev) if prev else None):
+            return False, r["seq"]
+        prev = r
+    return True, None
+
+
 def rpc(method, params=None, mid=1):
     return mcp.handle({"jsonrpc": "2.0", "id": mid, "method": method, "params": params or {}})
 
@@ -292,6 +310,77 @@ class McpTest(unittest.TestCase):
             self.assertTrue(tool("osa_get_section", section=sid)["structuredContent"]["text"])
         self.assertIn("manifest", tool("osa_get_schema", name="manifest")["structuredContent"]["$id"])
         self.assertTrue(tool("osa_search_spec", query="cannot be withheld at the edge")["structuredContent"]["matches"])
+
+    def test_v0_8_schema_cases(self):
+        fx = tool("osa_get_fixture", name="envelopes_v0_8")["structuredContent"]
+        self.assertGreaterEqual(len(fx["cases"]), 18)
+        for c in fx["cases"]:
+            r = tool("osa_validate", kind=c["schema"], document=c["document"])["structuredContent"]
+            self.assertEqual(r["valid"], c["valid"], (c["name"], r["errors"]))
+        for h in fx["handling"]:
+            if "envelope" in h["given"]:
+                self.assertTrue(spec.validate("envelope", h["given"]["envelope"])["valid"], h["name"])
+            for r in h["given"].get("chain", []):
+                self.assertTrue(spec.validate("audit", r)["valid"], h["name"])
+
+    def test_v0_8_chains_follow_the_rules(self):
+        fx = spec.fixture("envelopes_v0_8")
+        ids = {s["id"] for s in spec.sections()}
+        for h in fx["handling"]:
+            g, e = h["given"], h["expect"]
+            self.assertIn(h["section"], ids, h["name"])
+            if "chain" in g:
+                ok, bad = check_chain(g["chain"])
+                self.assertEqual(ok, e["chain_valid"], h["name"])
+                if not ok:
+                    self.assertEqual(bad, e["first_bad_seq"], h["name"])
+            if e.get("osa_signature") == "failed":  # never routed, never repaired
+                self.assertEqual((e["routed"], e["dlq_class"], e["repaired"]), (False, "policy", False), h["name"])
+            if "delivered" in e:  # match.signed delivers only verified envelopes
+                self.assertEqual(e["delivered"], [v == "verified" for v in g["osa_signature"]], h["name"])
+            if "delivery_changed_by" in g:
+                self.assertEqual(e["delivery_has_signature"], g["delivery_changed_by"] is None, h["name"])
+
+    def test_v0_8_signatures_verify(self):
+        try:
+            from cryptography.exceptions import InvalidSignature
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        except ImportError:
+            self.skipTest("cryptography is not installed")
+        fx = spec.fixture("envelopes_v0_8")
+        keys = {k["kid"]: k for k in fx["test_keys"]["keys"]}
+
+        def verifies(obj, exclude, subject):
+            head, _, sig = obj["signature"].partition("..")
+            kid = json.loads(base64.urlsafe_b64decode(head + "=" * (-len(head) % 4)))["kid"]
+            k = keys.get(kid)
+            if not k or k["subject"] != subject:
+                return None  # unknown_key
+            pub = Ed25519PublicKey.from_public_bytes(base64.urlsafe_b64decode(k["public_jwk"]["x"] + "="))
+            body = json.dumps({f: v for f, v in obj.items() if f not in exclude}, sort_keys=True, separators=(",", ":"),
+                              ensure_ascii=False).encode()
+            payload = base64.urlsafe_b64encode(body).rstrip(b"=").decode()
+            try:
+                pub.verify(base64.urlsafe_b64decode(sig + "=" * (-len(sig) % 4)), f"{head}.{payload}".encode())
+                return True
+            except InvalidSignature:
+                return False
+        for h in fx["handling"]:
+            g, e = h["given"], h["expect"]
+            if "envelope" in g and "signature" in g["envelope"] and "revoked" not in g and "osa_signature" in e:
+                got = verifies(g["envelope"], ("signature", "osa"), g["envelope"]["source"])
+                want = {"verified": True, "failed": False, "unknown_key": None}[e["osa_signature"]]
+                self.assertEqual(got, want, h["name"])
+            for r in g.get("chain", []):
+                if r.get("action") == "checkpoint":
+                    self.assertTrue(verifies(r, ("signature",), "svc://bus-1"), h["name"])
+
+    def test_v0_8_sections_and_schemas(self):
+        self.assertIn("Signatures", tool("osa_get_section", section="15")["structuredContent"]["title"])
+        for sid in ("15.1", "15.2", "15.3"):
+            self.assertTrue(tool("osa_get_section", section=sid)["structuredContent"]["text"])
+        self.assertIn("signed", spec.schema("subscription")["properties"]["match"]["properties"])
+        self.assertTrue(tool("osa_search_spec", query="MUST NOT be repaired")["structuredContent"]["matches"])
 
     def test_stdio(self):
         out = io.StringIO()
