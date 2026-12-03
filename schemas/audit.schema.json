@@ -8,7 +8,7 @@
     "decision_id": { "type": "string" },
     "envelope_id": { "type": "string" },
     "subscriber": { "type": "string" },
-    "action": { "enum": ["route", "transform", "dedupe", "digest", "repair", "redact", "drop", "fan_in", "duplicate", "relabel", "match", "verify", "confirm", "assemble", "state"] },
+    "action": { "enum": ["route", "transform", "dedupe", "digest", "repair", "redact", "drop", "fan_in", "duplicate", "relabel", "match", "verify", "confirm", "assemble", "state", "edge_decision", "edge_disagreement", "edge_rights", "model_status"] },
     "outcome": { "type": "string" },
     "tier": { "enum": [0, 1, 2] },
     "score": { "type": ["number", "null"] },
@@ -53,6 +53,13 @@
       }
     },
     "fact_check": { "enum": ["passed", "replaced", "dropped"] },
+    "placement": { "enum": ["publisher_edge", "broker", "subscriber_edge"], "default": "broker", "description": "Where the decision ran (0.7, §14.1)" },
+    "device": { "type": "string", "pattern": "^device://", "description": "The device's subject URI (0.7, §14.4)" },
+    "model_hash": { "type": "string", "minLength": 1, "description": "Content hash of the model used (0.7, §14.6)" },
+    "signature": { "$ref": "https://opensemanticagent.org/schemas/manifest.schema.json#/$defs/jws" },
+    "sample": { "type": "boolean", "description": "True when the bus re-decided by sampling rather than because it had to (0.7, §14.5)" },
+    "edge_outcome": { "type": "string" },
+    "broker_outcome": { "type": "string" },
     "time": { "type": "string", "format": "date-time" }
   },
   "allOf": [
@@ -69,6 +76,20 @@
                 "properties": { "outcome": { "enum": ["accepted", "rejected"] } } } },
     { "if": { "properties": { "action": { "const": "assemble" } }, "required": ["action"] },
       "then": { "required": ["segments", "fact_check"],
-                "properties": { "outcome": { "enum": ["passed", "replaced", "dropped"] } } } }
+                "properties": { "outcome": { "enum": ["passed", "replaced", "dropped"] } } } },
+    { "if": { "properties": { "action": { "const": "edge_decision" } }, "required": ["action"] },
+      "then": { "required": ["placement", "device", "input_hash", "signature"],
+                "properties": { "placement": { "enum": ["publisher_edge", "subscriber_edge"] } },
+                "if": { "properties": { "tier": { "enum": [1, 2] } } },
+                "then": { "required": ["model_hash"] } } },
+    { "if": { "properties": { "action": { "const": "edge_disagreement" } }, "required": ["action"] },
+      "then": { "required": ["device", "placement", "edge_outcome", "broker_outcome", "sample"],
+                "properties": { "placement": { "enum": ["publisher_edge", "subscriber_edge"] } } } },
+    { "if": { "properties": { "action": { "const": "edge_rights" } }, "required": ["action"] },
+      "then": { "required": ["device"],
+                "properties": { "outcome": { "enum": ["granted", "suspended", "restored"] }, "tier": { "const": 0 } } } },
+    { "if": { "properties": { "action": { "const": "model_status" } }, "required": ["action"] },
+      "then": { "required": ["model_hash"],
+                "properties": { "outcome": { "enum": ["active", "deprecated", "revoked"] }, "tier": { "const": 0 } } } }
   ]
 }

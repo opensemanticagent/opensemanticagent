@@ -1,0 +1,940 @@
+{
+ "name": "envelopes_v0_7",
+ "spec": "osa/0.7",
+ "description": "OSA 0.7 draft: edge placement (§14). Schema cases for the model manifest and the edge_decision, edge_disagreement, edge_rights and model_status audit records; handling cases for signatures (a real Ed25519 JWS over JCS with a test-only key), direction rules, strict and critical envelopes, verification, edge rights, rollout, listing, revocation and capability levels.",
+ "test_key": {
+  "note": "Made-up key for fixtures only. Never use it for anything else.",
+  "device": "device://browser/7c1e",
+  "kid": "dev-7c1e-k1",
+  "alg": "EdDSA",
+  "public_key_jwk": {
+   "kty": "OKP",
+   "crv": "Ed25519",
+   "x": "aqJP8_WuieFAFelMMeUXTpbLbRz3z0cVJALdUfLkvSg"
+  }
+ },
+ "cases": [
+  {
+   "name": "signed manifest with an active and a revoked model",
+   "schema": "manifest",
+   "document": {
+    "issuer": "svc://bus-1",
+    "issued": "2026-12-04T09:00:00Z",
+    "models": [
+     {
+      "model_hash": "sha256:4d1a7c0e9b2f",
+      "name": "match-static",
+      "version": "1",
+      "task": "tier1.embedding",
+      "format": "onnx",
+      "size_bytes": 3145728,
+      "url": "https://cdn.example.org/osa/models/match-static-1.onnx",
+      "runtimes": [
+       "wasm-cpu",
+       "webgpu"
+      ],
+      "golden_ref": "golden/match-static-1.json",
+      "tolerance": 0.002,
+      "rollout": 0.1,
+      "status": "active"
+     },
+     {
+      "model_hash": "sha256:0bad5eed0000",
+      "name": "match-static",
+      "version": "0",
+      "task": "tier1.embedding",
+      "format": "onnx",
+      "size_bytes": 3145728,
+      "url": "https://cdn.example.org/osa/models/match-static-1.onnx",
+      "runtimes": [
+       "wasm-cpu",
+       "webgpu"
+      ],
+      "golden_ref": "golden/match-static-1.json",
+      "tolerance": 0.002,
+      "rollout": 0.1,
+      "status": "revoked"
+     }
+    ],
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..H3gYDex_bwClhNOC8APmb6Lt5Y3gzZDI7AZCUPKnto-0ILUziyglz_VJSCO4jkBLYK4rJ3r_2wzYPiOAMvUuAg"
+   },
+   "valid": true
+  },
+  {
+   "name": "manifest without a signature",
+   "schema": "manifest",
+   "document": {
+    "issuer": "svc://bus-1",
+    "issued": "2026-12-04T09:00:00Z",
+    "models": [
+     {
+      "model_hash": "sha256:4d1a7c0e9b2f",
+      "name": "match-static",
+      "version": "1",
+      "task": "tier1.embedding",
+      "format": "onnx",
+      "size_bytes": 3145728,
+      "url": "https://cdn.example.org/osa/models/match-static-1.onnx",
+      "runtimes": [
+       "wasm-cpu",
+       "webgpu"
+      ],
+      "golden_ref": "golden/match-static-1.json",
+      "tolerance": 0.002,
+      "rollout": 0.1,
+      "status": "active"
+     },
+     {
+      "model_hash": "sha256:0bad5eed0000",
+      "name": "match-static",
+      "version": "0",
+      "task": "tier1.embedding",
+      "format": "onnx",
+      "size_bytes": 3145728,
+      "url": "https://cdn.example.org/osa/models/match-static-1.onnx",
+      "runtimes": [
+       "wasm-cpu",
+       "webgpu"
+      ],
+      "golden_ref": "golden/match-static-1.json",
+      "tolerance": 0.002,
+      "rollout": 0.1,
+      "status": "revoked"
+     }
+    ]
+   },
+   "valid": false
+  },
+  {
+   "name": "manifest entry with rollout above 1",
+   "schema": "manifest",
+   "document": {
+    "issuer": "svc://bus-1",
+    "issued": "2026-12-04T09:00:00Z",
+    "models": [
+     {
+      "model_hash": "sha256:4d1a7c0e9b2f",
+      "name": "match-static",
+      "version": "1",
+      "task": "tier1.embedding",
+      "format": "onnx",
+      "size_bytes": 3145728,
+      "url": "https://cdn.example.org/osa/models/match-static-1.onnx",
+      "runtimes": [
+       "wasm-cpu",
+       "webgpu"
+      ],
+      "golden_ref": "golden/match-static-1.json",
+      "tolerance": 0.002,
+      "rollout": 1.5,
+      "status": "active"
+     }
+    ],
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..H3gYDex_bwClhNOC8APmb6Lt5Y3gzZDI7AZCUPKnto-0ILUziyglz_VJSCO4jkBLYK4rJ3r_2wzYPiOAMvUuAg"
+   },
+   "valid": false
+  },
+  {
+   "name": "manifest entry served over plain http",
+   "schema": "manifest",
+   "document": {
+    "issuer": "svc://bus-1",
+    "issued": "2026-12-04T09:00:00Z",
+    "models": [
+     {
+      "model_hash": "sha256:4d1a7c0e9b2f",
+      "name": "match-static",
+      "version": "1",
+      "task": "tier1.embedding",
+      "format": "onnx",
+      "size_bytes": 3145728,
+      "url": "http://cdn.example.org/m.onnx",
+      "runtimes": [
+       "wasm-cpu",
+       "webgpu"
+      ],
+      "golden_ref": "golden/match-static-1.json",
+      "tolerance": 0.002,
+      "rollout": 0.1,
+      "status": "active"
+     }
+    ],
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..H3gYDex_bwClhNOC8APmb6Lt5Y3gzZDI7AZCUPKnto-0ILUziyglz_VJSCO4jkBLYK4rJ3r_2wzYPiOAMvUuAg"
+   },
+   "valid": false
+  },
+  {
+   "name": "manifest entry with an unknown status",
+   "schema": "manifest",
+   "document": {
+    "issuer": "svc://bus-1",
+    "issued": "2026-12-04T09:00:00Z",
+    "models": [
+     {
+      "model_hash": "sha256:4d1a7c0e9b2f",
+      "name": "match-static",
+      "version": "1",
+      "task": "tier1.embedding",
+      "format": "onnx",
+      "size_bytes": 3145728,
+      "url": "https://cdn.example.org/osa/models/match-static-1.onnx",
+      "runtimes": [
+       "wasm-cpu",
+       "webgpu"
+      ],
+      "golden_ref": "golden/match-static-1.json",
+      "tolerance": 0.002,
+      "rollout": 0.1,
+      "status": "paused"
+     }
+    ],
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..H3gYDex_bwClhNOC8APmb6Lt5Y3gzZDI7AZCUPKnto-0ILUziyglz_VJSCO4jkBLYK4rJ3r_2wzYPiOAMvUuAg"
+   },
+   "valid": false
+  },
+  {
+   "name": "signed Tier 1 edge decision",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-1",
+    "envelope_id": "v07-env-1",
+    "action": "edge_decision",
+    "outcome": "route",
+    "tier": 1,
+    "score": 0.88,
+    "placement": "publisher_edge",
+    "device": "device://browser/7c1e",
+    "model_hash": "sha256:4d1a7c0e9b2f",
+    "input_hash": "sha256:a1b2c3",
+    "time": "2026-12-04T09:00:00Z",
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..thF-zBUrI2VwxZalNN0NXTwlBK-X1oN3o9J9ztHpSN_C1bBD0Ri7VTbepd4SeRPnWxghjSn3NFuizrVQzHRLBg"
+   },
+   "valid": true
+  },
+  {
+   "name": "edge decision without a signature",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-2",
+    "envelope_id": "v07-env-2",
+    "action": "edge_decision",
+    "outcome": "route",
+    "tier": 1,
+    "score": 0.88,
+    "placement": "publisher_edge",
+    "device": "device://browser/7c1e",
+    "model_hash": "sha256:4d1a7c0e9b2f",
+    "input_hash": "sha256:a1b2c3",
+    "time": "2026-12-04T09:00:00Z"
+   },
+   "valid": false
+  },
+  {
+   "name": "edge decision with an attached (not detached) JWS",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-3",
+    "envelope_id": "v07-env-3",
+    "action": "edge_decision",
+    "outcome": "route",
+    "tier": 1,
+    "score": 0.88,
+    "placement": "publisher_edge",
+    "device": "device://browser/7c1e",
+    "model_hash": "sha256:4d1a7c0e9b2f",
+    "input_hash": "sha256:a1b2c3",
+    "time": "2026-12-04T09:00:00Z",
+    "signature": "eyJhbGciOiJFZERTQSJ9.eyJ4IjoxfQ.c2ln"
+   },
+   "valid": false
+  },
+  {
+   "name": "Tier 1 edge decision without model_hash",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-4",
+    "envelope_id": "v07-env-4",
+    "action": "edge_decision",
+    "outcome": "route",
+    "tier": 1,
+    "score": 0.88,
+    "placement": "publisher_edge",
+    "device": "device://browser/7c1e",
+    "input_hash": "sha256:a1b2c3",
+    "time": "2026-12-04T09:00:00Z",
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..EzPV8Of8PgbWG30KZWrihejnzLxDIpBjVanjquoMr7S1-Yfvwca7WW4GjRwwabBGvKN7weo0ZUvW73ZlVjC_Bg"
+   },
+   "valid": false
+  },
+  {
+   "name": "Tier 0 edge drop without a model",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-5",
+    "envelope_id": "v07-env-5",
+    "action": "edge_decision",
+    "outcome": "drop",
+    "tier": 0,
+    "placement": "publisher_edge",
+    "device": "device://browser/7c1e",
+    "input_hash": "sha256:a1b2c3",
+    "time": "2026-12-04T09:00:00Z",
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..h6i8iL5iQ6MePtID_iQlMLci2EdJ6sEgLuW7BsgoaDnblIr2HSr3xrnWJXaImfZy9J0-PKWt9KwDgo61ntnLDQ"
+   },
+   "valid": true
+  },
+  {
+   "name": "edge decision placed on the broker",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-6",
+    "envelope_id": "v07-env-6",
+    "action": "edge_decision",
+    "outcome": "route",
+    "tier": 1,
+    "score": 0.88,
+    "placement": "broker",
+    "device": "device://browser/7c1e",
+    "model_hash": "sha256:4d1a7c0e9b2f",
+    "input_hash": "sha256:a1b2c3",
+    "time": "2026-12-04T09:00:00Z",
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..GZXTJMJn3eH4V_h5uo9WwwxC7oZs8bvzvN4kIenWO2122nAfy0DihftHEU0b-IBPKaRqtQ0katkJ1VLyExr-Cw"
+   },
+   "valid": false
+  },
+  {
+   "name": "edge disagreement found by sampling",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-7b",
+    "envelope_id": "v07-env-7",
+    "action": "edge_disagreement",
+    "outcome": "drop",
+    "tier": 1,
+    "device": "device://browser/7c1e",
+    "placement": "publisher_edge",
+    "edge_outcome": "route",
+    "broker_outcome": "drop",
+    "sample": true,
+    "time": "2026-12-04T09:00:00Z"
+   },
+   "valid": true
+  },
+  {
+   "name": "edge disagreement without the edge outcome",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-8b",
+    "envelope_id": "v07-env-8",
+    "action": "edge_disagreement",
+    "outcome": "drop",
+    "tier": 1,
+    "device": "device://browser/7c1e",
+    "placement": "publisher_edge",
+    "broker_outcome": "drop",
+    "sample": true,
+    "time": "2026-12-04T09:00:00Z"
+   },
+   "valid": false
+  },
+  {
+   "name": "edge rights suspended",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-9",
+    "envelope_id": "v07-env-7",
+    "action": "edge_rights",
+    "outcome": "suspended",
+    "tier": 0,
+    "device": "device://browser/7c1e",
+    "time": "2026-12-04T09:00:00Z"
+   },
+   "valid": true
+  },
+  {
+   "name": "edge rights with an unknown outcome",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-10",
+    "envelope_id": "none",
+    "action": "edge_rights",
+    "outcome": "paused",
+    "tier": 0,
+    "device": "device://browser/7c1e",
+    "time": "2026-12-04T09:00:00Z"
+   },
+   "valid": false
+  },
+  {
+   "name": "model revoked",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-11",
+    "envelope_id": "none",
+    "action": "model_status",
+    "outcome": "revoked",
+    "tier": 0,
+    "model_hash": "sha256:0bad5eed0000",
+    "time": "2026-12-04T09:00:00Z"
+   },
+   "valid": true
+  },
+  {
+   "name": "route record with placement broker (0.6 records stay valid)",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-12",
+    "envelope_id": "e1",
+    "action": "route",
+    "outcome": "delivered",
+    "tier": 1,
+    "placement": "broker",
+    "time": "2026-12-04T09:00:00Z"
+   },
+   "valid": true
+  },
+  {
+   "name": "osa/0.7 envelope",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.7",
+    "id": "v07-env-1",
+    "source": "device://browser/7c1e",
+    "time": "2026-12-04T09:00:00Z",
+    "topic": "notes.saved",
+    "data": {}
+   },
+   "valid": true
+  }
+ ],
+ "handling": [
+  {
+   "name": "a decision signed by a registered key is accepted",
+   "section": "14.3",
+   "given": {
+    "registered": [
+     {
+      "device": "device://browser/7c1e",
+      "kid": "dev-7c1e-k1",
+      "alg": "EdDSA",
+      "public_key_jwk": {
+       "kty": "OKP",
+       "crv": "Ed25519",
+       "x": "aqJP8_WuieFAFelMMeUXTpbLbRz3z0cVJALdUfLkvSg"
+      }
+     }
+    ],
+    "decision": {
+     "decision_id": "dc-v07-20",
+     "envelope_id": "v07-env-20",
+     "action": "edge_decision",
+     "outcome": "route",
+     "tier": 1,
+     "score": 0.88,
+     "placement": "publisher_edge",
+     "device": "device://browser/7c1e",
+     "model_hash": "sha256:4d1a7c0e9b2f",
+     "input_hash": "sha256:a1b2c3",
+     "time": "2026-12-04T09:00:00Z",
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..mwUX2u7r8iAGOl2Eul4Rrm1QBlzDDF_m5nmIhA0NYRsZoW8IP-7-mzVQ_kq3XYadRfRKAfhJMBT5o8tLrrznBQ"
+    },
+    "signing_input": "{\"action\":\"edge_decision\",\"decision_id\":\"dc-v07-20\",\"device\":\"device://browser/7c1e\",\"envelope_id\":\"v07-env-20\",\"input_hash\":\"sha256:a1b2c3\",\"model_hash\":\"sha256:4d1a7c0e9b2f\",\"outcome\":\"route\",\"placement\":\"publisher_edge\",\"score\":0.88,\"tier\":1,\"time\":\"2026-12-04T09:00:00Z\"}"
+   },
+   "expect": {
+    "signature_valid": true,
+    "accepted": true
+   }
+  },
+  {
+   "name": "a decision changed after signing is rejected",
+   "section": "14.3",
+   "given": {
+    "registered": [
+     {
+      "device": "device://browser/7c1e",
+      "kid": "dev-7c1e-k1",
+      "alg": "EdDSA",
+      "public_key_jwk": {
+       "kty": "OKP",
+       "crv": "Ed25519",
+       "x": "aqJP8_WuieFAFelMMeUXTpbLbRz3z0cVJALdUfLkvSg"
+      }
+     }
+    ],
+    "decision": {
+     "decision_id": "dc-v07-20",
+     "envelope_id": "v07-env-20",
+     "action": "edge_decision",
+     "outcome": "drop",
+     "tier": 1,
+     "score": 0.88,
+     "placement": "publisher_edge",
+     "device": "device://browser/7c1e",
+     "model_hash": "sha256:4d1a7c0e9b2f",
+     "input_hash": "sha256:a1b2c3",
+     "time": "2026-12-04T09:00:00Z",
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..mwUX2u7r8iAGOl2Eul4Rrm1QBlzDDF_m5nmIhA0NYRsZoW8IP-7-mzVQ_kq3XYadRfRKAfhJMBT5o8tLrrznBQ"
+    }
+   },
+   "expect": {
+    "signature_valid": false,
+    "accepted": false,
+    "redecided_by": "broker"
+   }
+  },
+  {
+   "name": "an unsigned decision is rejected",
+   "section": "14.3",
+   "given": {
+    "registered": [
+     {
+      "device": "device://browser/7c1e",
+      "kid": "dev-7c1e-k1",
+      "alg": "EdDSA",
+      "public_key_jwk": {
+       "kty": "OKP",
+       "crv": "Ed25519",
+       "x": "aqJP8_WuieFAFelMMeUXTpbLbRz3z0cVJALdUfLkvSg"
+      }
+     }
+    ],
+    "decision": {
+     "decision_id": "dc-v07-21",
+     "envelope_id": "v07-env-21",
+     "action": "edge_decision",
+     "outcome": "route",
+     "tier": 1,
+     "score": 0.88,
+     "placement": "publisher_edge",
+     "device": "device://browser/7c1e",
+     "model_hash": "sha256:4d1a7c0e9b2f",
+     "input_hash": "sha256:a1b2c3",
+     "time": "2026-12-04T09:00:00Z"
+    }
+   },
+   "expect": {
+    "accepted": false,
+    "redecided_by": "broker"
+   }
+  },
+  {
+   "name": "a decision from an unregistered key is rejected",
+   "section": "14.3",
+   "given": {
+    "registered": [],
+    "decision": {
+     "decision_id": "dc-v07-22",
+     "envelope_id": "v07-env-22",
+     "action": "edge_decision",
+     "outcome": "route",
+     "tier": 1,
+     "score": 0.88,
+     "placement": "publisher_edge",
+     "device": "device://browser/7c1e",
+     "model_hash": "sha256:4d1a7c0e9b2f",
+     "input_hash": "sha256:a1b2c3",
+     "time": "2026-12-04T09:00:00Z",
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..yv7oUXM4FChYm_5mGOKo37PY5VlOewH7UMzS0bTNvRYgccg9mjAav40QbIpDq3itf1CYD2n269T5m7q1T5cHDg"
+    }
+   },
+   "expect": {
+    "accepted": false,
+    "redecided_by": "broker"
+   }
+  },
+  {
+   "name": "a decision naming an unlisted model is rejected",
+   "section": "14.3",
+   "given": {
+    "registered": [
+     {
+      "device": "device://browser/7c1e",
+      "kid": "dev-7c1e-k1",
+      "alg": "EdDSA",
+      "public_key_jwk": {
+       "kty": "OKP",
+       "crv": "Ed25519",
+       "x": "aqJP8_WuieFAFelMMeUXTpbLbRz3z0cVJALdUfLkvSg"
+      }
+     }
+    ],
+    "manifest": {
+     "issuer": "svc://bus-1",
+     "issued": "2026-12-04T09:00:00Z",
+     "models": [
+      {
+       "model_hash": "sha256:4d1a7c0e9b2f",
+       "name": "match-static",
+       "version": "1",
+       "task": "tier1.embedding",
+       "format": "onnx",
+       "size_bytes": 3145728,
+       "url": "https://cdn.example.org/osa/models/match-static-1.onnx",
+       "runtimes": [
+        "wasm-cpu",
+        "webgpu"
+       ],
+       "golden_ref": "golden/match-static-1.json",
+       "tolerance": 0.002,
+       "rollout": 0.1,
+       "status": "active"
+      },
+      {
+       "model_hash": "sha256:0bad5eed0000",
+       "name": "match-static",
+       "version": "0",
+       "task": "tier1.embedding",
+       "format": "onnx",
+       "size_bytes": 3145728,
+       "url": "https://cdn.example.org/osa/models/match-static-1.onnx",
+       "runtimes": [
+        "wasm-cpu",
+        "webgpu"
+       ],
+       "golden_ref": "golden/match-static-1.json",
+       "tolerance": 0.002,
+       "rollout": 0.1,
+       "status": "revoked"
+      }
+     ],
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..H3gYDex_bwClhNOC8APmb6Lt5Y3gzZDI7AZCUPKnto-0ILUziyglz_VJSCO4jkBLYK4rJ3r_2wzYPiOAMvUuAg"
+    },
+    "decision": {
+     "decision_id": "dc-v07-23",
+     "envelope_id": "v07-env-23",
+     "action": "edge_decision",
+     "outcome": "route",
+     "tier": 1,
+     "score": 0.88,
+     "placement": "publisher_edge",
+     "device": "device://browser/7c1e",
+     "model_hash": "sha256:feedfeed",
+     "input_hash": "sha256:a1b2c3",
+     "time": "2026-12-04T09:00:00Z",
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..Qis5CgvIH1_MrxCWS5HEAvGK6TGIR7d5_YhPkDh3ek8PVyhRUa5VLSZ5UZB5GBH3HCBuR3YwMLmeCe0h0Dg_CQ"
+    }
+   },
+   "expect": {
+    "accepted": false,
+    "redecided_by": "broker"
+   }
+  },
+  {
+   "name": "an offline decision naming a revoked model is rejected on reconnect",
+   "section": "14.6",
+   "given": {
+    "registered": [
+     {
+      "device": "device://browser/7c1e",
+      "kid": "dev-7c1e-k1",
+      "alg": "EdDSA",
+      "public_key_jwk": {
+       "kty": "OKP",
+       "crv": "Ed25519",
+       "x": "aqJP8_WuieFAFelMMeUXTpbLbRz3z0cVJALdUfLkvSg"
+      }
+     }
+    ],
+    "manifest": {
+     "issuer": "svc://bus-1",
+     "issued": "2026-12-04T09:00:00Z",
+     "models": [
+      {
+       "model_hash": "sha256:4d1a7c0e9b2f",
+       "name": "match-static",
+       "version": "1",
+       "task": "tier1.embedding",
+       "format": "onnx",
+       "size_bytes": 3145728,
+       "url": "https://cdn.example.org/osa/models/match-static-1.onnx",
+       "runtimes": [
+        "wasm-cpu",
+        "webgpu"
+       ],
+       "golden_ref": "golden/match-static-1.json",
+       "tolerance": 0.002,
+       "rollout": 0.1,
+       "status": "active"
+      },
+      {
+       "model_hash": "sha256:0bad5eed0000",
+       "name": "match-static",
+       "version": "0",
+       "task": "tier1.embedding",
+       "format": "onnx",
+       "size_bytes": 3145728,
+       "url": "https://cdn.example.org/osa/models/match-static-1.onnx",
+       "runtimes": [
+        "wasm-cpu",
+        "webgpu"
+       ],
+       "golden_ref": "golden/match-static-1.json",
+       "tolerance": 0.002,
+       "rollout": 0.1,
+       "status": "revoked"
+      }
+     ],
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..H3gYDex_bwClhNOC8APmb6Lt5Y3gzZDI7AZCUPKnto-0ILUziyglz_VJSCO4jkBLYK4rJ3r_2wzYPiOAMvUuAg"
+    },
+    "decision": {
+     "decision_id": "dc-v07-24",
+     "envelope_id": "v07-env-24",
+     "action": "edge_decision",
+     "outcome": "route",
+     "tier": 1,
+     "score": 0.88,
+     "placement": "publisher_edge",
+     "device": "device://browser/7c1e",
+     "model_hash": "sha256:0bad5eed0000",
+     "input_hash": "sha256:a1b2c3",
+     "time": "2026-12-04T08:00:00Z",
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..hKQ1yGj7mvfSVfiILm8D_8ROJz53Gq8ZvmBlvBWV43uGXJ_HtezKVIp-OaRtK4yuPA2c0dYMaAKdCKk38p2gCQ"
+    },
+    "received": "2026-12-04T11:00:00Z"
+   },
+   "expect": {
+    "accepted": false,
+    "redecided_by": "broker"
+   }
+  },
+  {
+   "name": "raising sensitivity at the edge is kept",
+   "section": "14.2",
+   "given": {
+    "label": "metadata",
+    "edge_outcome": {
+     "sensitivity": "content"
+    }
+   },
+   "expect": {
+    "loosens": false,
+    "deferred": false
+   }
+  },
+  {
+   "name": "lowering sensitivity at the edge is deferred to the bus",
+   "section": "14.2",
+   "given": {
+    "label": "content",
+    "edge_outcome": {
+     "sensitivity": "metadata"
+    }
+   },
+   "expect": {
+    "loosens": true,
+    "deferred": true
+   }
+  },
+  {
+   "name": "raising trust at the edge is deferred to the bus",
+   "section": "14.2",
+   "given": {
+    "trust": "attested",
+    "edge_outcome": {
+     "trust": "issuer_verified"
+    }
+   },
+   "expect": {
+    "loosens": true,
+    "deferred": true
+   }
+  },
+  {
+   "name": "a strict envelope cannot be dropped at the edge",
+   "section": "14.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.7",
+     "id": "v07-s1",
+     "source": "device://browser/7c1e",
+     "time": "2026-12-04T09:00:00Z",
+     "topic": "device.glucose.limit",
+     "hints": {
+      "strict": true
+     },
+     "data": {
+      "mmol_l": 2.6
+     }
+    },
+    "edge_outcome": "drop"
+   },
+   "expect": {
+    "allowed": false,
+    "sent_as_published": true
+   }
+  },
+  {
+   "name": "a critical alert cannot be dropped at the edge",
+   "section": "14.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.7",
+     "id": "v07-s2",
+     "source": "device://browser/7c1e",
+     "time": "2026-12-04T09:00:00Z",
+     "topic": "alert.thermal",
+     "content_type": "application/vnd.osa.alert+json",
+     "labels": {
+      "sensitivity": "metadata"
+     },
+     "data": {
+      "alert": "thermal.critical",
+      "severity": "critical",
+      "state": "firing",
+      "dedupe_key": "laptop-3/thermal"
+     }
+    },
+    "edge_outcome": "drop"
+   },
+   "expect": {
+    "allowed": false,
+    "sent_as_published": true
+   }
+  },
+  {
+   "name": "no Tier 1 at the edge on content without hints.strict",
+   "section": "14.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.7",
+     "id": "v07-s3",
+     "source": "device://browser/7c1e",
+     "time": "2026-12-04T09:00:00Z",
+     "topic": "notes.saved",
+     "labels": {
+      "sensitivity": "content"
+     },
+     "data": {
+      "text": "made-up note"
+     }
+    },
+    "edge_tier": 1
+   },
+   "expect": {
+    "allowed": false
+   }
+  },
+  {
+   "name": "a content release decided at the edge is always re-decided",
+   "section": "14.5",
+   "given": {
+    "labels": {
+     "sensitivity": "content"
+    },
+    "hints": {
+     "strict": false
+    },
+    "edge_outcome": "route",
+    "sampled": false
+   },
+   "expect": {
+    "redecided": true,
+    "sample": false
+   }
+  },
+  {
+   "name": "disagreement rate over threshold suspends edge rights",
+   "section": "14.5",
+   "given": {
+    "policy": {
+     "threshold": 0.05,
+     "min_redecided": 20
+    },
+    "redecided": 20,
+    "disagreed": 2
+   },
+   "expect": {
+    "rate": 0.1,
+    "suspended": true,
+    "audit_action": "edge_rights",
+    "audit_outcome": "suspended"
+   }
+  },
+  {
+   "name": "too few re-decisions do not suspend",
+   "section": "14.5",
+   "given": {
+    "policy": {
+     "threshold": 0.05,
+     "min_redecided": 20
+    },
+    "redecided": 5,
+    "disagreed": 2
+   },
+   "expect": {
+    "rate": 0.4,
+    "suspended": false
+   }
+  },
+  {
+   "name": "rollout membership is a hash of device and model",
+   "section": "14.6",
+   "given": {
+    "model_hash": "sha256:4d1a7c0e9b2f",
+    "rollout": 0.5,
+    "devices": [
+     "device://browser/0000",
+     "device://browser/0001",
+     "device://browser/0002",
+     "device://browser/0003",
+     "device://browser/0004",
+     "device://browser/0005",
+     "device://browser/0006",
+     "device://browser/0007"
+    ]
+   },
+   "expect": {
+    "in_rollout": {
+     "device://browser/0000": false,
+     "device://browser/0001": false,
+     "device://browser/0002": true,
+     "device://browser/0003": false,
+     "device://browser/0004": true,
+     "device://browser/0005": false,
+     "device://browser/0006": true,
+     "device://browser/0007": false
+    }
+   }
+  },
+  {
+   "name": "a model outside tolerance on one runtime is not listed",
+   "section": "14.6",
+   "given": {
+    "tolerance": 0.002,
+    "max_difference": {
+     "wasm-cpu": 0.0004,
+     "webgpu": 0.0031
+    }
+   },
+   "expect": {
+    "listed": false
+   }
+  },
+  {
+   "name": "a revoked model moves the device down a level",
+   "section": "14.8",
+   "given": {
+    "level": "edge_full",
+    "event": "model revoked at manifest fetch",
+    "tier0_available": true
+   },
+   "expect": {
+    "level": "edge_tier0",
+    "uses_revoked_model": false
+   }
+  },
+  {
+   "name": "decisions over data the bus never sees are counted apart",
+   "section": "14.5",
+   "given": {
+    "placement": "subscriber_edge",
+    "action": "match",
+    "data_sent_to_bus": false
+   },
+   "expect": {
+    "redecided": false,
+    "reported_as": "not re-decidable"
+   }
+  }
+ ]
+}
