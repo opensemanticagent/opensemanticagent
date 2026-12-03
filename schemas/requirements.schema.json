@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opensemanticagent.org/schemas/requirements.schema.json",
+  "title": "Open Semantic Agent Requirement Set Data (SPEC 0.6 §6.14)",
+  "description": "The data of an envelope whose content_type is application/vnd.osa.requirements+json",
+  "type": "object",
+  "required": [
+    "requirements"
+  ],
+  "properties": {
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/requirement"
+      }
+    },
+    "requester_claims": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    }
+  },
+  "$defs": {
+    "requirement": {
+      "type": "object",
+      "required": [
+        "id",
+        "level",
+        "match"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "level": {
+          "enum": [
+            "must",
+            "should"
+          ]
+        },
+        "match": {
+          "type": "object",
+          "anyOf": [
+            {
+              "required": [
+                "tags"
+              ]
+            },
+            {
+              "required": [
+                "intent"
+              ]
+            }
+          ],
+          "properties": {
+            "tags": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9._-]*$"
+              }
+            },
+            "intent": {
+              "type": "string",
+              "minLength": 1
+            },
+            "threshold": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "accept_above": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "min_confidence": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "min_trust": {
+          "$ref": "https://opensemanticagent.org/schemas/claim.schema.json#/$defs/trust"
+        },
+        "evidence_types": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "https://opensemanticagent.org/schemas/claim.schema.json#/$defs/evidence_type"
+          }
+        },
+        "strict": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "strict": {
+                "const": true
+              }
+            },
+            "required": [
+              "strict"
+            ]
+          },
+          "then": {
+            "properties": {
+              "match": {
+                "required": [
+                  "tags"
+                ],
+                "not": {
+                  "required": [
+                    "intent"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

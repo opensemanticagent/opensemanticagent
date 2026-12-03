@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Spec 0.6 draft** (additive): claims, requirements and assembly. `profile`, `person://` and `org://` subjects, and embeddings by reference on the envelope (§3); embedder provenance, and vectors the bus did not compute never auto-accept (§5); claims and evidence with trust that is only ever lowered (§6.13); requirement sets with `must` and `should`, minimum trust and evidence types, `not_evidenced`, and `must` never accepted on a Tier 2 verdict alone (§6.14); assembly from approved claims with a deterministic fact check that fails closed (§6.15); process state with overdue reports and timeouts (§6.16); `match`, `verify`, `confirm` and `assemble` audit records (§8); the `runtime: edge` L1 library target (§10); profiles (§13). New schemas `claim`, `requirements`, `assembly` and `state`; `envelope` and `audit` updated; new fixture `envelopes_v0_6`; the MCP server serves the new schemas.
 - Proposal (not normative yet): OSA 0.6, claims, requirements and assembly, and OSA 0.7, edge placement, in `proposals/osa-0.6-0.7.md`; roadmap rows for both.
 
 ## 0.5.1 (package), 2026-11-28

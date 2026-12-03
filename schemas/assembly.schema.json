@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opensemanticagent.org/schemas/assembly.schema.json",
+  "title": "Open Semantic Agent Assembly Data (SPEC 0.6 §6.15)",
+  "description": "The data of an envelope whose content_type is application/vnd.osa.assembly+json",
+  "type": "object",
+  "required": [
+    "segments",
+    "fact_check"
+  ],
+  "properties": {
+    "assembly": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+    },
+    "requirement_set": {
+      "type": "string",
+      "minLength": 1
+    },
+    "segments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/segment"
+      }
+    },
+    "fact_check": {
+      "enum": [
+        "passed",
+        "replaced",
+        "dropped"
+      ]
+    }
+  },
+  "$defs": {
+    "segment": {
+      "type": "object",
+      "required": [
+        "id",
+        "text",
+        "role",
+        "method"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "enum": [
+            "claim",
+            "connective"
+          ]
+        },
+        "method": {
+          "enum": [
+            "verbatim",
+            "variant",
+            "edited",
+            "generated"
+          ]
+        },
+        "claim_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "requirement_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "claim"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "claim_ids"
+            ],
+            "properties": {
+              "claim_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "connective"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "claim_ids": {
+                "maxItems": 0
+              },
+              "requirement_ids": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

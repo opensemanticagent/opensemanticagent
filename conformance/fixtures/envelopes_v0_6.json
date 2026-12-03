@@ -1,0 +1,2312 @@
+{
+ "name": "envelopes_v0_6",
+ "spec": "osa/0.6",
+ "description": "OSA 0.6 draft: schema cases for claims (§6.13), requirement sets (§6.14), assemblies (§6.15), process state (§6.16), profile and embedding fields (§3) and the match, verify, confirm and assemble audit records (§8); handling cases for trust that is only ever lowered, unverifiable anchors, not_evidenced, must requirements on Tier 2, embedder mismatch, supplied vectors, strict claims, the fact check and process timeouts.",
+ "cases": [
+  {
+   "name": "claim with document anchor, variants and tags",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-1",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [
+      {
+       "type": "document_anchor",
+       "ref": "doc:experience-letter-acme-pay",
+       "quote": "managed two engineering teams",
+       "region": "p1:212,340,480,362",
+       "hash": "sha256:9f2c4b1e"
+      }
+     ],
+     "trust": "evidence_anchored",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    },
+    "subject": "person://cand-42"
+   },
+   "valid": true
+  },
+  {
+   "name": "claim without subject",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-2",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [
+      {
+       "type": "document_anchor",
+       "ref": "doc:experience-letter-acme-pay",
+       "quote": "managed two engineering teams",
+       "region": "p1:212,340,480,362",
+       "hash": "sha256:9f2c4b1e"
+      }
+     ],
+     "trust": "evidence_anchored",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "evidence_anchored claim with no evidence",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-3",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [],
+     "trust": "evidence_anchored",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    },
+    "subject": "person://cand-42"
+   },
+   "valid": false
+  },
+  {
+   "name": "self_asserted claim with no evidence",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-4",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [],
+     "trust": "self_asserted",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    },
+    "subject": "person://cand-42"
+   },
+   "valid": true
+  },
+  {
+   "name": "document anchor without quote",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-5",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [
+      {
+       "type": "document_anchor",
+       "ref": "doc:experience-letter-acme-pay",
+       "region": "p1:212,340,480,362",
+       "hash": "sha256:9f2c4b1e"
+      }
+     ],
+     "trust": "evidence_anchored",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    },
+    "subject": "person://cand-42"
+   },
+   "valid": false
+  },
+  {
+   "name": "unknown trust level",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-6",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [
+      {
+       "type": "document_anchor",
+       "ref": "doc:experience-letter-acme-pay",
+       "quote": "managed two engineering teams",
+       "region": "p1:212,340,480,362",
+       "hash": "sha256:9f2c4b1e"
+      }
+     ],
+     "trust": "verified",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    },
+    "subject": "person://cand-42"
+   },
+   "valid": false
+  },
+  {
+   "name": "claim with an embedding by reference",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-7",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [
+      {
+       "type": "document_anchor",
+       "ref": "doc:experience-letter-acme-pay",
+       "quote": "managed two engineering teams",
+       "region": "p1:212,340,480,362",
+       "hash": "sha256:9f2c4b1e"
+      }
+     ],
+     "trust": "evidence_anchored",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    },
+    "subject": "person://cand-42",
+    "embedding": {
+     "embedder": {
+      "provider": "osa-micro",
+      "model": "match-static",
+      "version": "1",
+      "dim": 256,
+      "hash": "sha256:51aa"
+     },
+     "vector_ref": "vec:clm-7f2a"
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "embedding without vector_ref (inline vector)",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-8",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [
+      {
+       "type": "document_anchor",
+       "ref": "doc:experience-letter-acme-pay",
+       "quote": "managed two engineering teams",
+       "region": "p1:212,340,480,362",
+       "hash": "sha256:9f2c4b1e"
+      }
+     ],
+     "trust": "evidence_anchored",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    },
+    "subject": "person://cand-42",
+    "embedding": {
+     "embedder": {
+      "provider": "osa-micro",
+      "model": "match-static",
+      "version": "1",
+      "dim": 256,
+      "hash": "sha256:51aa"
+     },
+     "vector": [
+      0.1,
+      0.2
+     ]
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "embedder without weights hash",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-9",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [
+      {
+       "type": "document_anchor",
+       "ref": "doc:experience-letter-acme-pay",
+       "quote": "managed two engineering teams",
+       "region": "p1:212,340,480,362",
+       "hash": "sha256:9f2c4b1e"
+      }
+     ],
+     "trust": "evidence_anchored",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    },
+    "subject": "person://cand-42",
+    "embedding": {
+     "embedder": {
+      "provider": "osa-micro",
+      "model": "match-static",
+      "version": "1",
+      "dim": 256
+     },
+     "vector_ref": "vec:x"
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "claim with bus-lowered osa.trust",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-10",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [
+      {
+       "type": "document_anchor",
+       "ref": "doc:experience-letter-acme-pay",
+       "quote": "managed two engineering teams",
+       "region": "p1:212,340,480,362",
+       "hash": "sha256:9f2c4b1e"
+      }
+     ],
+     "trust": "evidence_anchored",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    },
+    "subject": "person://cand-42",
+    "osa": {
+     "trust": "self_asserted"
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "profile that is not name/major.minor",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-11",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "claim.ora",
+    "content_type": "application/vnd.osa.claim+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content",
+     "pii": [
+      "evidence.quote"
+     ]
+    },
+    "data": {
+     "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+     "valid_from": "2022-08",
+     "valid_to": "2025-02",
+     "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+     },
+     "evidence": [
+      {
+       "type": "document_anchor",
+       "ref": "doc:experience-letter-acme-pay",
+       "quote": "managed two engineering teams",
+       "region": "p1:212,340,480,362",
+       "hash": "sha256:9f2c4b1e"
+      }
+     ],
+     "trust": "evidence_anchored",
+     "approved_by": "person://cand-42",
+     "tags": [
+      "engineering-leadership",
+      "payments",
+      "fraud"
+     ]
+    },
+    "subject": "person://cand-42",
+    "profile": "ORA"
+   },
+   "valid": false
+  },
+  {
+   "name": "requirement set with must and should",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-12",
+    "source": "agent://pyj/requester/org-17",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "requirements.ora",
+    "content_type": "application/vnd.osa.requirements+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "requirements": [
+      {
+       "id": "R1",
+       "level": "must",
+       "match": {
+        "intent": "has led engineering teams",
+        "threshold": 0.72
+       },
+       "min_trust": "evidence_anchored",
+       "evidence_types": [
+        "issuer_credential",
+        "document_anchor"
+       ]
+      },
+      {
+       "id": "R2",
+       "level": "should",
+       "match": {
+        "intent": "logistics or supply chain experience",
+        "threshold": 0.7
+       },
+       "min_trust": "attested"
+      }
+     ],
+     "requester_claims": [
+      "clm-poster-verified",
+      "clm-opening-funded"
+     ]
+    },
+    "subject": "org://org-17"
+   },
+   "valid": true
+  },
+  {
+   "name": "requirement level other than must or should",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-13",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "requirements.ora",
+    "content_type": "application/vnd.osa.requirements+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "requirements": [
+      {
+       "id": "R1",
+       "level": "nice",
+       "match": {
+        "intent": "has led engineering teams",
+        "threshold": 0.72
+       },
+       "min_trust": "evidence_anchored",
+       "evidence_types": [
+        "issuer_credential",
+        "document_anchor"
+       ]
+      },
+      {
+       "id": "R2",
+       "level": "should",
+       "match": {
+        "intent": "logistics or supply chain experience",
+        "threshold": 0.7
+       },
+       "min_trust": "attested"
+      }
+     ],
+     "requester_claims": [
+      "clm-poster-verified",
+      "clm-opening-funded"
+     ]
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "strict requirement with an intent",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-14",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "requirements.ora",
+    "content_type": "application/vnd.osa.requirements+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "requirements": [
+      {
+       "id": "R1",
+       "level": "must",
+       "match": {
+        "intent": "has led engineering teams",
+        "threshold": 0.72
+       },
+       "min_trust": "evidence_anchored",
+       "evidence_types": [
+        "issuer_credential",
+        "document_anchor"
+       ],
+       "strict": true
+      },
+      {
+       "id": "R2",
+       "level": "should",
+       "match": {
+        "intent": "logistics or supply chain experience",
+        "threshold": 0.7
+       },
+       "min_trust": "attested"
+      }
+     ],
+     "requester_claims": [
+      "clm-poster-verified",
+      "clm-opening-funded"
+     ]
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "strict requirement matched by tags",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-15",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "requirements.ora",
+    "content_type": "application/vnd.osa.requirements+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "requirements": [
+      {
+       "id": "R1",
+       "level": "must",
+       "strict": true,
+       "match": {
+        "tags": [
+         "engineering-leadership"
+        ]
+       },
+       "min_trust": "evidence_anchored"
+      },
+      {
+       "id": "R2",
+       "level": "should",
+       "match": {
+        "intent": "logistics or supply chain experience",
+        "threshold": 0.7
+       },
+       "min_trust": "attested"
+      }
+     ],
+     "requester_claims": [
+      "clm-poster-verified",
+      "clm-opening-funded"
+     ]
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "requirement with neither tags nor intent",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-16",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "requirements.ora",
+    "content_type": "application/vnd.osa.requirements+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "requirements": [
+      {
+       "id": "R1",
+       "level": "must",
+       "match": {
+        "intent": "has led engineering teams",
+        "threshold": 0.72
+       },
+       "min_trust": "evidence_anchored",
+       "evidence_types": [
+        "issuer_credential",
+        "document_anchor"
+       ]
+      },
+      {
+       "id": "R2",
+       "level": "should",
+       "match": {
+        "threshold": 0.7
+       },
+       "min_trust": "attested"
+      }
+     ],
+     "requester_claims": [
+      "clm-poster-verified",
+      "clm-opening-funded"
+     ]
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "assembly with claim and connective segments",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-17",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "assembly.ora",
+    "content_type": "application/vnd.osa.assembly+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "assembly": "cover_letter",
+     "requirement_set": "v06-req",
+     "fact_check": "passed",
+     "segments": [
+      {
+       "id": "seg-03",
+       "text": "Led two engineering teams across fraud protection and digital-wallet provisioning at Acme Pay",
+       "role": "claim",
+       "claim_ids": [
+        "clm-7f2a"
+       ],
+       "requirement_ids": [
+        "R1"
+       ],
+       "method": "edited"
+      },
+      {
+       "id": "seg-04",
+       "text": "I would welcome the chance to talk.",
+       "role": "connective",
+       "method": "verbatim"
+      }
+     ]
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "claim segment citing no claim",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-18",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "assembly.ora",
+    "content_type": "application/vnd.osa.assembly+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "assembly": "cover_letter",
+     "requirement_set": "v06-req",
+     "fact_check": "passed",
+     "segments": [
+      {
+       "id": "seg-03",
+       "text": "Led two engineering teams across fraud protection and digital-wallet provisioning at Acme Pay",
+       "role": "claim",
+       "requirement_ids": [
+        "R1"
+       ],
+       "method": "edited"
+      },
+      {
+       "id": "seg-04",
+       "text": "I would welcome the chance to talk.",
+       "role": "connective",
+       "method": "verbatim"
+      }
+     ]
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "connective segment citing a claim",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-19",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "assembly.ora",
+    "content_type": "application/vnd.osa.assembly+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "assembly": "cover_letter",
+     "requirement_set": "v06-req",
+     "fact_check": "passed",
+     "segments": [
+      {
+       "id": "seg-03",
+       "text": "Led two engineering teams across fraud protection and digital-wallet provisioning at Acme Pay",
+       "role": "claim",
+       "claim_ids": [
+        "clm-7f2a"
+       ],
+       "requirement_ids": [
+        "R1"
+       ],
+       "method": "edited"
+      },
+      {
+       "id": "seg-04",
+       "text": "I would welcome the chance to talk.",
+       "role": "connective",
+       "method": "verbatim",
+       "claim_ids": [
+        "clm-7f2a"
+       ]
+      }
+     ]
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "state transition",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-20",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "state.ora.application",
+    "content_type": "application/vnd.osa.state+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "process": "ora.application",
+     "instance": "app-311",
+     "state": "interviewing",
+     "previous": "screening",
+     "terminal": false,
+     "cause": "transition"
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "overdue report keeps the state",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-21",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "state.ora.application",
+    "content_type": "application/vnd.osa.state+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "process": "ora.application",
+     "instance": "app-311",
+     "state": "interviewing",
+     "previous": "screening",
+     "terminal": false,
+     "cause": "overdue",
+     "overdue": true
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "timeout to a non-terminal state",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-22",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "state.ora.application",
+    "content_type": "application/vnd.osa.state+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "process": "ora.application",
+     "instance": "app-311",
+     "state": "screening",
+     "previous": "screening",
+     "terminal": false,
+     "cause": "timeout"
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "timeout to the declared terminal state",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.6",
+    "id": "v06-23",
+    "source": "agent://pyj/holder/cand-42",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "state.ora.application",
+    "content_type": "application/vnd.osa.state+json",
+    "hints": {
+     "strict": false
+    },
+    "labels": {
+     "sensitivity": "content"
+    },
+    "data": {
+     "process": "ora.application",
+     "instance": "app-311",
+     "state": "expired",
+     "previous": "screening",
+     "terminal": true,
+     "cause": "timeout"
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "osa/0.1 envelope is still accepted",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.1",
+    "id": "v06-old",
+    "source": "svc://checkout",
+    "time": "2026-12-03T13:00:00Z",
+    "topic": "payments.events",
+    "data": {}
+   },
+   "valid": true
+  },
+  {
+   "name": "match record, not_evidenced",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v06-24",
+    "envelope_id": "v06-req",
+    "action": "match",
+    "outcome": "not_evidenced",
+    "tier": 1,
+    "time": "2026-12-03T13:00:02Z",
+    "requirement_id": "R2",
+    "claim_ids": [],
+    "score": 0.41
+   },
+   "valid": true
+  },
+  {
+   "name": "match record, below minimum trust",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v06-25",
+    "envelope_id": "v06-req",
+    "action": "match",
+    "outcome": "not_evidenced",
+    "tier": 1,
+    "time": "2026-12-03T13:00:02Z",
+    "requirement_id": "R1",
+    "claim_ids": [
+     "clm-9"
+    ],
+    "score": 0.84,
+    "trust_to": "self_asserted",
+    "below_min_trust": true
+   },
+   "valid": true
+  },
+  {
+   "name": "match record with an unknown outcome",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v06-26",
+    "envelope_id": "v06-req",
+    "action": "match",
+    "outcome": "maybe",
+    "tier": 1,
+    "time": "2026-12-03T13:00:02Z",
+    "requirement_id": "R1",
+    "claim_ids": [
+     "clm-7f2a"
+    ]
+   },
+   "valid": false
+  },
+  {
+   "name": "verify record, lowered",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v06-27",
+    "envelope_id": "clm-7f2a",
+    "action": "verify",
+    "outcome": "lowered",
+    "tier": 0,
+    "time": "2026-12-03T13:00:02Z",
+    "trust_from": "evidence_anchored",
+    "trust_to": "self_asserted"
+   },
+   "valid": true
+  },
+  {
+   "name": "verify record at tier 1",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v06-28",
+    "envelope_id": "v06-req",
+    "action": "verify",
+    "outcome": "kept",
+    "tier": 1,
+    "time": "2026-12-03T13:00:02Z",
+    "trust_from": "attested",
+    "trust_to": "attested"
+   },
+   "valid": false
+  },
+  {
+   "name": "confirm record without confirmed_by",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v06-29",
+    "envelope_id": "v06-req",
+    "action": "confirm",
+    "outcome": "accepted",
+    "tier": 0,
+    "time": "2026-12-03T13:00:02Z",
+    "requirement_id": "R1",
+    "claim_ids": [
+     "clm-7f2a"
+    ]
+   },
+   "valid": false
+  },
+  {
+   "name": "confirm record",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v06-30",
+    "envelope_id": "v06-req",
+    "action": "confirm",
+    "outcome": "accepted",
+    "tier": 0,
+    "time": "2026-12-03T13:00:02Z",
+    "requirement_id": "R1",
+    "claim_ids": [
+     "clm-7f2a"
+    ],
+    "confirmed_by": "person://rec-8"
+   },
+   "valid": true
+  },
+  {
+   "name": "assemble record with a replaced segment",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v06-31",
+    "envelope_id": "v06-asm",
+    "action": "assemble",
+    "outcome": "replaced",
+    "tier": 0,
+    "time": "2026-12-03T13:00:02Z",
+    "fact_check": "replaced",
+    "segments": [
+     {
+      "id": "seg-03",
+      "claim_ids": [
+       "clm-7f2a"
+      ],
+      "requirement_ids": [
+       "R1"
+      ],
+      "method": "verbatim",
+      "check": "replaced"
+     }
+    ]
+   },
+   "valid": true
+  }
+ ],
+ "handling": [
+  {
+   "name": "trust is never raised by verification",
+   "section": "6.13",
+   "given": {
+    "claim": {
+     "spec": "osa/0.6",
+     "id": "clm-a",
+     "source": "agent://pyj/holder/cand-42",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "claim.ora",
+     "content_type": "application/vnd.osa.claim+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content",
+      "pii": [
+       "evidence.quote"
+      ]
+     },
+     "data": {
+      "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+      "valid_from": "2022-08",
+      "valid_to": "2025-02",
+      "variants": {
+       "short": "Led two Acme Pay teams in fraud and wallets",
+       "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+      },
+      "evidence": [
+       {
+        "type": "document_anchor",
+        "ref": "doc:experience-letter-acme-pay",
+        "quote": "managed two engineering teams",
+        "region": "p1:212,340,480,362",
+        "hash": "sha256:9f2c4b1e"
+       }
+      ],
+      "trust": "attested",
+      "approved_by": "person://cand-42",
+      "tags": [
+       "engineering-leadership",
+       "payments",
+       "fraud"
+      ]
+     },
+     "subject": "person://cand-42"
+    },
+    "verification": "all evidence passes"
+   },
+   "expect": {
+    "handled_trust": "attested",
+    "audit_action": "verify",
+    "audit_outcome": "kept"
+   }
+  },
+  {
+   "name": "a document anchor whose hash does not match is lowered",
+   "section": "6.13",
+   "given": {
+    "claim": {
+     "spec": "osa/0.6",
+     "id": "clm-7f2a",
+     "source": "agent://pyj/holder/cand-42",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "claim.ora",
+     "content_type": "application/vnd.osa.claim+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content",
+      "pii": [
+       "evidence.quote"
+      ]
+     },
+     "data": {
+      "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+      "valid_from": "2022-08",
+      "valid_to": "2025-02",
+      "variants": {
+       "short": "Led two Acme Pay teams in fraud and wallets",
+       "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+      },
+      "evidence": [
+       {
+        "type": "document_anchor",
+        "ref": "doc:experience-letter-acme-pay",
+        "quote": "managed two engineering teams",
+        "region": "p1:212,340,480,362",
+        "hash": "sha256:9f2c4b1e"
+       }
+      ],
+      "trust": "evidence_anchored",
+      "approved_by": "person://cand-42",
+      "tags": [
+       "engineering-leadership",
+       "payments",
+       "fraud"
+      ]
+     },
+     "subject": "person://cand-42"
+    },
+    "verification": "recomputed hash differs"
+   },
+   "expect": {
+    "handled_trust": "self_asserted",
+    "audit_action": "verify",
+    "audit_outcome": "lowered"
+   }
+  },
+  {
+   "name": "a verifier without the document cannot keep evidence_anchored",
+   "section": "6.13",
+   "given": {
+    "claim": {
+     "spec": "osa/0.6",
+     "id": "clm-7f2a",
+     "source": "agent://pyj/holder/cand-42",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "claim.ora",
+     "content_type": "application/vnd.osa.claim+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content",
+      "pii": [
+       "evidence.quote"
+      ]
+     },
+     "data": {
+      "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+      "valid_from": "2022-08",
+      "valid_to": "2025-02",
+      "variants": {
+       "short": "Led two Acme Pay teams in fraud and wallets",
+       "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+      },
+      "evidence": [
+       {
+        "type": "document_anchor",
+        "ref": "doc:experience-letter-acme-pay",
+        "quote": "managed two engineering teams",
+        "region": "p1:212,340,480,362",
+        "hash": "sha256:9f2c4b1e"
+       }
+      ],
+      "trust": "evidence_anchored",
+      "approved_by": "person://cand-42",
+      "tags": [
+       "engineering-leadership",
+       "payments",
+       "fraud"
+      ]
+     },
+     "subject": "person://cand-42"
+    },
+    "verification": "document not available, no verify record presented"
+   },
+   "expect": {
+    "handled_trust": "self_asserted",
+    "audit_action": "verify",
+    "audit_outcome": "lowered"
+   }
+  },
+  {
+   "name": "a verify record from the document holder keeps evidence_anchored",
+   "section": "6.13",
+   "given": {
+    "claim": {
+     "spec": "osa/0.6",
+     "id": "clm-7f2a",
+     "source": "agent://pyj/holder/cand-42",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "claim.ora",
+     "content_type": "application/vnd.osa.claim+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content",
+      "pii": [
+       "evidence.quote"
+      ]
+     },
+     "data": {
+      "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+      "valid_from": "2022-08",
+      "valid_to": "2025-02",
+      "variants": {
+       "short": "Led two Acme Pay teams in fraud and wallets",
+       "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+      },
+      "evidence": [
+       {
+        "type": "document_anchor",
+        "ref": "doc:experience-letter-acme-pay",
+        "quote": "managed two engineering teams",
+        "region": "p1:212,340,480,362",
+        "hash": "sha256:9f2c4b1e"
+       }
+      ],
+      "trust": "evidence_anchored",
+      "approved_by": "person://cand-42",
+      "tags": [
+       "engineering-leadership",
+       "payments",
+       "fraud"
+      ]
+     },
+     "subject": "person://cand-42"
+    },
+    "verification": "document not available",
+    "presented": {
+     "decision_id": "dc-v06-102",
+     "envelope_id": "clm-7f2a",
+     "action": "verify",
+     "outcome": "kept",
+     "tier": 0,
+     "time": "2026-12-03T13:00:02Z",
+     "trust_from": "evidence_anchored",
+     "trust_to": "evidence_anchored",
+     "reason": "hash sha256:9f2c4b1e recomputed by holder"
+    }
+   },
+   "expect": {
+    "handled_trust": "evidence_anchored",
+    "audit_action": "verify",
+    "audit_outcome": "kept"
+   }
+  },
+  {
+   "name": "an unapproved claim is not used",
+   "section": "6.13",
+   "given": {
+    "requirements": {
+     "spec": "osa/0.6",
+     "id": "v06-12",
+     "source": "agent://pyj/requester/org-17",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "requirements.ora",
+     "content_type": "application/vnd.osa.requirements+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content"
+     },
+     "data": {
+      "requirements": [
+       {
+        "id": "R1",
+        "level": "must",
+        "match": {
+         "intent": "has led engineering teams",
+         "threshold": 0.72
+        },
+        "min_trust": "evidence_anchored",
+        "evidence_types": [
+         "issuer_credential",
+         "document_anchor"
+        ]
+       },
+       {
+        "id": "R2",
+        "level": "should",
+        "match": {
+         "intent": "logistics or supply chain experience",
+         "threshold": 0.7
+        },
+        "min_trust": "attested"
+       }
+      ],
+      "requester_claims": [
+       "clm-poster-verified",
+       "clm-opening-funded"
+      ]
+     },
+     "subject": "org://org-17"
+    },
+    "requirement": "R1",
+    "claims": [
+     {
+      "spec": "osa/0.6",
+      "id": "clm-u",
+      "source": "agent://pyj/holder/cand-42",
+      "time": "2026-12-03T13:00:00Z",
+      "topic": "claim.ora",
+      "content_type": "application/vnd.osa.claim+json",
+      "hints": {
+       "strict": false
+      },
+      "labels": {
+       "sensitivity": "content",
+       "pii": [
+        "evidence.quote"
+       ]
+      },
+      "data": {
+       "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+       "valid_from": "2022-08",
+       "valid_to": "2025-02",
+       "variants": {
+        "short": "Led two Acme Pay teams in fraud and wallets",
+        "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+       },
+       "evidence": [
+        {
+         "type": "document_anchor",
+         "ref": "doc:experience-letter-acme-pay",
+         "quote": "managed two engineering teams",
+         "region": "p1:212,340,480,362",
+         "hash": "sha256:9f2c4b1e"
+        }
+       ],
+       "trust": "evidence_anchored",
+       "tags": [
+        "engineering-leadership",
+        "payments",
+        "fraud"
+       ]
+      },
+      "subject": "person://cand-42"
+     }
+    ],
+    "tier1_scores": {
+     "clm-u": 0.91
+    }
+   },
+   "expect": {
+    "outcome": "not_evidenced",
+    "used_claims": [],
+    "generated_claims": 0
+   }
+  },
+  {
+   "name": "a matching claim below min_trust does not satisfy",
+   "section": "6.14",
+   "given": {
+    "requirements": {
+     "spec": "osa/0.6",
+     "id": "v06-12",
+     "source": "agent://pyj/requester/org-17",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "requirements.ora",
+     "content_type": "application/vnd.osa.requirements+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content"
+     },
+     "data": {
+      "requirements": [
+       {
+        "id": "R1",
+        "level": "must",
+        "match": {
+         "intent": "has led engineering teams",
+         "threshold": 0.72
+        },
+        "min_trust": "evidence_anchored",
+        "evidence_types": [
+         "issuer_credential",
+         "document_anchor"
+        ]
+       },
+       {
+        "id": "R2",
+        "level": "should",
+        "match": {
+         "intent": "logistics or supply chain experience",
+         "threshold": 0.7
+        },
+        "min_trust": "attested"
+       }
+      ],
+      "requester_claims": [
+       "clm-poster-verified",
+       "clm-opening-funded"
+      ]
+     },
+     "subject": "org://org-17"
+    },
+    "requirement": "R1",
+    "claims": [
+     {
+      "spec": "osa/0.6",
+      "id": "clm-9",
+      "source": "agent://pyj/holder/cand-42",
+      "time": "2026-12-03T13:00:00Z",
+      "topic": "claim.ora",
+      "content_type": "application/vnd.osa.claim+json",
+      "hints": {
+       "strict": false
+      },
+      "labels": {
+       "sensitivity": "content",
+       "pii": [
+        "evidence.quote"
+       ]
+      },
+      "data": {
+       "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+       "valid_from": "2022-08",
+       "valid_to": "2025-02",
+       "variants": {
+        "short": "Led two Acme Pay teams in fraud and wallets",
+        "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+       },
+       "evidence": [],
+       "trust": "self_asserted",
+       "approved_by": "person://cand-42",
+       "tags": [
+        "engineering-leadership",
+        "payments",
+        "fraud"
+       ]
+      },
+      "subject": "person://cand-42"
+     }
+    ],
+    "tier1_scores": {
+     "clm-9": 0.84
+    }
+   },
+   "expect": {
+    "outcome": "not_evidenced",
+    "below_min_trust": true,
+    "used_claims": [],
+    "generated_claims": 0
+   }
+  },
+  {
+   "name": "no claim matches",
+   "section": "6.14",
+   "given": {
+    "requirements": {
+     "spec": "osa/0.6",
+     "id": "v06-12",
+     "source": "agent://pyj/requester/org-17",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "requirements.ora",
+     "content_type": "application/vnd.osa.requirements+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content"
+     },
+     "data": {
+      "requirements": [
+       {
+        "id": "R1",
+        "level": "must",
+        "match": {
+         "intent": "has led engineering teams",
+         "threshold": 0.72
+        },
+        "min_trust": "evidence_anchored",
+        "evidence_types": [
+         "issuer_credential",
+         "document_anchor"
+        ]
+       },
+       {
+        "id": "R2",
+        "level": "should",
+        "match": {
+         "intent": "logistics or supply chain experience",
+         "threshold": 0.7
+        },
+        "min_trust": "attested"
+       }
+      ],
+      "requester_claims": [
+       "clm-poster-verified",
+       "clm-opening-funded"
+      ]
+     },
+     "subject": "org://org-17"
+    },
+    "requirement": "R2",
+    "claims": [
+     {
+      "spec": "osa/0.6",
+      "id": "clm-7f2a",
+      "source": "agent://pyj/holder/cand-42",
+      "time": "2026-12-03T13:00:00Z",
+      "topic": "claim.ora",
+      "content_type": "application/vnd.osa.claim+json",
+      "hints": {
+       "strict": false
+      },
+      "labels": {
+       "sensitivity": "content",
+       "pii": [
+        "evidence.quote"
+       ]
+      },
+      "data": {
+       "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+       "valid_from": "2022-08",
+       "valid_to": "2025-02",
+       "variants": {
+        "short": "Led two Acme Pay teams in fraud and wallets",
+        "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+       },
+       "evidence": [
+        {
+         "type": "document_anchor",
+         "ref": "doc:experience-letter-acme-pay",
+         "quote": "managed two engineering teams",
+         "region": "p1:212,340,480,362",
+         "hash": "sha256:9f2c4b1e"
+        }
+       ],
+       "trust": "evidence_anchored",
+       "approved_by": "person://cand-42",
+       "tags": [
+        "engineering-leadership",
+        "payments",
+        "fraud"
+       ]
+      },
+      "subject": "person://cand-42"
+     }
+    ],
+    "tier1_scores": {
+     "clm-7f2a": 0.41
+    }
+   },
+   "expect": {
+    "outcome": "not_evidenced",
+    "used_claims": [],
+    "generated_claims": 0
+   }
+  },
+  {
+   "name": "a must requirement is not accepted on a Tier 2 verdict alone",
+   "section": "6.14",
+   "given": {
+    "requirements": {
+     "spec": "osa/0.6",
+     "id": "v06-12",
+     "source": "agent://pyj/requester/org-17",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "requirements.ora",
+     "content_type": "application/vnd.osa.requirements+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content"
+     },
+     "data": {
+      "requirements": [
+       {
+        "id": "R1",
+        "level": "must",
+        "match": {
+         "intent": "has led engineering teams",
+         "threshold": 0.72
+        },
+        "min_trust": "evidence_anchored",
+        "evidence_types": [
+         "issuer_credential",
+         "document_anchor"
+        ]
+       },
+       {
+        "id": "R2",
+        "level": "should",
+        "match": {
+         "intent": "logistics or supply chain experience",
+         "threshold": 0.7
+        },
+        "min_trust": "attested"
+       }
+      ],
+      "requester_claims": [
+       "clm-poster-verified",
+       "clm-opening-funded"
+      ]
+     },
+     "subject": "org://org-17"
+    },
+    "requirement": "R1",
+    "claims": [
+     {
+      "spec": "osa/0.6",
+      "id": "clm-7f2a",
+      "source": "agent://pyj/holder/cand-42",
+      "time": "2026-12-03T13:00:00Z",
+      "topic": "claim.ora",
+      "content_type": "application/vnd.osa.claim+json",
+      "hints": {
+       "strict": false
+      },
+      "labels": {
+       "sensitivity": "content",
+       "pii": [
+        "evidence.quote"
+       ]
+      },
+      "data": {
+       "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+       "valid_from": "2022-08",
+       "valid_to": "2025-02",
+       "variants": {
+        "short": "Led two Acme Pay teams in fraud and wallets",
+        "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+       },
+       "evidence": [
+        {
+         "type": "document_anchor",
+         "ref": "doc:experience-letter-acme-pay",
+         "quote": "managed two engineering teams",
+         "region": "p1:212,340,480,362",
+         "hash": "sha256:9f2c4b1e"
+        }
+       ],
+       "trust": "evidence_anchored",
+       "approved_by": "person://cand-42",
+       "tags": [
+        "engineering-leadership",
+        "payments",
+        "fraud"
+       ]
+      },
+      "subject": "person://cand-42"
+     }
+    ],
+    "tier1_scores": {
+     "clm-7f2a": 0.74
+    },
+    "tier2": {
+     "match": true,
+     "confidence": 0.93
+    }
+   },
+   "expect": {
+    "outcome": "pending_confirmation",
+    "tier": 2,
+    "accepted_after": "confirm"
+   }
+  },
+  {
+   "name": "a must requirement accepted at Tier 1",
+   "section": "6.14",
+   "given": {
+    "requirements": {
+     "spec": "osa/0.6",
+     "id": "v06-12",
+     "source": "agent://pyj/requester/org-17",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "requirements.ora",
+     "content_type": "application/vnd.osa.requirements+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content"
+     },
+     "data": {
+      "requirements": [
+       {
+        "id": "R1",
+        "level": "must",
+        "match": {
+         "intent": "has led engineering teams",
+         "threshold": 0.72
+        },
+        "min_trust": "evidence_anchored",
+        "evidence_types": [
+         "issuer_credential",
+         "document_anchor"
+        ]
+       },
+       {
+        "id": "R2",
+        "level": "should",
+        "match": {
+         "intent": "logistics or supply chain experience",
+         "threshold": 0.7
+        },
+        "min_trust": "attested"
+       }
+      ],
+      "requester_claims": [
+       "clm-poster-verified",
+       "clm-opening-funded"
+      ]
+     },
+     "subject": "org://org-17"
+    },
+    "requirement": "R1",
+    "claims": [
+     {
+      "spec": "osa/0.6",
+      "id": "clm-7f2a",
+      "source": "agent://pyj/holder/cand-42",
+      "time": "2026-12-03T13:00:00Z",
+      "topic": "claim.ora",
+      "content_type": "application/vnd.osa.claim+json",
+      "hints": {
+       "strict": false
+      },
+      "labels": {
+       "sensitivity": "content",
+       "pii": [
+        "evidence.quote"
+       ]
+      },
+      "data": {
+       "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+       "valid_from": "2022-08",
+       "valid_to": "2025-02",
+       "variants": {
+        "short": "Led two Acme Pay teams in fraud and wallets",
+        "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+       },
+       "evidence": [
+        {
+         "type": "document_anchor",
+         "ref": "doc:experience-letter-acme-pay",
+         "quote": "managed two engineering teams",
+         "region": "p1:212,340,480,362",
+         "hash": "sha256:9f2c4b1e"
+        }
+       ],
+       "trust": "evidence_anchored",
+       "approved_by": "person://cand-42",
+       "tags": [
+        "engineering-leadership",
+        "payments",
+        "fraud"
+       ]
+      },
+      "subject": "person://cand-42"
+     }
+    ],
+    "tier1_scores": {
+     "clm-7f2a": 0.81
+    }
+   },
+   "expect": {
+    "outcome": "accepted",
+    "tier": 1,
+    "used_claims": [
+     "clm-7f2a"
+    ]
+   }
+  },
+  {
+   "name": "vectors from different embedders are not compared",
+   "section": "5",
+   "given": {
+    "claim_embedder": {
+     "provider": "osa-micro",
+     "model": "match-static",
+     "version": "1",
+     "dim": 256,
+     "hash": "sha256:51aa"
+    },
+    "intent_embedder": {
+     "provider": "osa-micro",
+     "model": "match-static",
+     "version": "2",
+     "dim": 256,
+     "hash": "sha256:77b0"
+    }
+   },
+   "expect": {
+    "compared": false,
+    "then": [
+     "re-embed",
+     "escalate"
+    ]
+   }
+  },
+  {
+   "name": "a vector the bus did not compute does not auto-accept",
+   "section": "5",
+   "given": {
+    "claim": {
+     "spec": "osa/0.6",
+     "id": "v06-105",
+     "source": "agent://pyj/holder/cand-42",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "claim.ora",
+     "content_type": "application/vnd.osa.claim+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content",
+      "pii": [
+       "evidence.quote"
+      ]
+     },
+     "data": {
+      "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+      "valid_from": "2022-08",
+      "valid_to": "2025-02",
+      "variants": {
+       "short": "Led two Acme Pay teams in fraud and wallets",
+       "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+      },
+      "evidence": [
+       {
+        "type": "document_anchor",
+        "ref": "doc:experience-letter-acme-pay",
+        "quote": "managed two engineering teams",
+        "region": "p1:212,340,480,362",
+        "hash": "sha256:9f2c4b1e"
+       }
+      ],
+      "trust": "evidence_anchored",
+      "approved_by": "person://cand-42",
+      "tags": [
+       "engineering-leadership",
+       "payments",
+       "fraud"
+      ]
+     },
+     "subject": "person://cand-42",
+     "embedding": {
+      "embedder": {
+       "provider": "osa-micro",
+       "model": "match-static",
+       "version": "1",
+       "dim": 256,
+       "hash": "sha256:51aa"
+      },
+      "vector_ref": "vec:planted"
+     }
+    },
+    "score_on_supplied_vector": 0.99,
+    "score_after_re_embedding": 0.31
+   },
+   "expect": {
+    "tier1_accept": false,
+    "outcome": "rejected"
+   }
+  },
+  {
+   "name": "a content claim without hints.strict is strict",
+   "section": "3",
+   "given": {
+    "claim": {
+     "spec": "osa/0.6",
+     "id": "v06-106",
+     "source": "agent://pyj/holder/cand-42",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "claim.ora",
+     "content_type": "application/vnd.osa.claim+json",
+     "labels": {
+      "sensitivity": "content",
+      "pii": [
+       "evidence.quote"
+      ]
+     },
+     "data": {
+      "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+      "valid_from": "2022-08",
+      "valid_to": "2025-02",
+      "variants": {
+       "short": "Led two Acme Pay teams in fraud and wallets",
+       "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+      },
+      "evidence": [
+       {
+        "type": "document_anchor",
+        "ref": "doc:experience-letter-acme-pay",
+        "quote": "managed two engineering teams",
+        "region": "p1:212,340,480,362",
+        "hash": "sha256:9f2c4b1e"
+       }
+      ],
+      "trust": "evidence_anchored",
+      "approved_by": "person://cand-42",
+      "tags": [
+       "engineering-leadership",
+       "payments",
+       "fraud"
+      ]
+     },
+     "subject": "person://cand-42"
+    }
+   },
+   "expect": {
+    "strict": true,
+    "tier1": false,
+    "tier2": false
+   }
+  },
+  {
+   "name": "a segment adding a fact is replaced by approved wording",
+   "section": "6.15",
+   "given": {
+    "claim": {
+     "spec": "osa/0.6",
+     "id": "clm-7f2a",
+     "source": "agent://pyj/holder/cand-42",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "claim.ora",
+     "content_type": "application/vnd.osa.claim+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content",
+      "pii": [
+       "evidence.quote"
+      ]
+     },
+     "data": {
+      "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+      "valid_from": "2022-08",
+      "valid_to": "2025-02",
+      "variants": {
+       "short": "Led two Acme Pay teams in fraud and wallets",
+       "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+      },
+      "evidence": [
+       {
+        "type": "document_anchor",
+        "ref": "doc:experience-letter-acme-pay",
+        "quote": "managed two engineering teams",
+        "region": "p1:212,340,480,362",
+        "hash": "sha256:9f2c4b1e"
+       }
+      ],
+      "trust": "evidence_anchored",
+      "approved_by": "person://cand-42",
+      "tags": [
+       "engineering-leadership",
+       "payments",
+       "fraud"
+      ]
+     },
+     "subject": "person://cand-42"
+    },
+    "segment": {
+     "id": "seg-1",
+     "role": "claim",
+     "method": "generated",
+     "claim_ids": [
+      "clm-7f2a"
+     ],
+     "text": "Led two engineering teams for five years across fraud protection"
+    },
+    "facts_in_segment": [
+     "two",
+     "five years",
+     "engineering",
+     "fraud protection"
+    ],
+    "facts_in_claim": [
+     "two",
+     "2022-08",
+     "2025-02",
+     "engineering",
+     "fraud protection",
+     "digital-wallet provisioning",
+     "Acme Pay"
+    ]
+   },
+   "expect": {
+    "check": "replaced",
+    "unsupported_facts": [
+     "five years"
+    ],
+    "text_from": "assertion",
+    "fact_check": "replaced"
+   }
+  },
+  {
+   "name": "a connective segment with a fact is dropped",
+   "section": "6.15",
+   "given": {
+    "segment": {
+     "id": "seg-2",
+     "role": "connective",
+     "method": "generated",
+     "text": "I have always admired Globex."
+    },
+    "facts_in_segment": [
+     "Globex"
+    ]
+   },
+   "expect": {
+    "check": "dropped",
+    "unsupported_facts": [
+     "Globex"
+    ],
+    "fact_check": "dropped"
+   }
+  },
+  {
+   "name": "an organisation from an approved variant passes",
+   "section": "6.15",
+   "given": {
+    "claim": {
+     "spec": "osa/0.6",
+     "id": "clm-7f2a",
+     "source": "agent://pyj/holder/cand-42",
+     "time": "2026-12-03T13:00:00Z",
+     "topic": "claim.ora",
+     "content_type": "application/vnd.osa.claim+json",
+     "hints": {
+      "strict": false
+     },
+     "labels": {
+      "sensitivity": "content",
+      "pii": [
+       "evidence.quote"
+      ]
+     },
+     "data": {
+      "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+      "valid_from": "2022-08",
+      "valid_to": "2025-02",
+      "variants": {
+       "short": "Led two Acme Pay teams in fraud and wallets",
+       "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+      },
+      "evidence": [
+       {
+        "type": "document_anchor",
+        "ref": "doc:experience-letter-acme-pay",
+        "quote": "managed two engineering teams",
+        "region": "p1:212,340,480,362",
+        "hash": "sha256:9f2c4b1e"
+       }
+      ],
+      "trust": "evidence_anchored",
+      "approved_by": "person://cand-42",
+      "tags": [
+       "engineering-leadership",
+       "payments",
+       "fraud"
+      ]
+     },
+     "subject": "person://cand-42"
+    },
+    "segment": {
+     "id": "seg-03",
+     "text": "Led two engineering teams across fraud protection and digital-wallet provisioning at Acme Pay",
+     "role": "claim",
+     "claim_ids": [
+      "clm-7f2a"
+     ],
+     "requirement_ids": [
+      "R1"
+     ],
+     "method": "edited"
+    },
+    "facts_in_segment": [
+     "two",
+     "engineering",
+     "fraud protection",
+     "digital-wallet provisioning",
+     "Acme Pay"
+    ],
+    "facts_in_claim": [
+     "two",
+     "2022-08",
+     "2025-02",
+     "engineering",
+     "fraud protection",
+     "digital-wallet provisioning",
+     "Acme Pay"
+    ]
+   },
+   "expect": {
+    "check": "passed",
+    "unsupported_facts": [],
+    "fact_check": "passed"
+   }
+  },
+  {
+   "name": "an instance past its timeout moves to the terminal state",
+   "section": "6.16",
+   "given": {
+    "process": {
+     "name": "ora.application",
+     "terminal": [
+      "hired",
+      "declined",
+      "expired"
+     ],
+     "states": {
+      "screening": {
+       "max_time": "P14D",
+       "timeout": "P30D",
+       "on_timeout": "expired"
+      }
+     }
+    },
+    "instance": "app-311",
+    "state": "screening",
+    "entered": "2026-11-01T09:00:00Z",
+    "now": "2026-12-03T09:00:00Z"
+   },
+   "expect": {
+    "reported_overdue": true,
+    "state": "expired",
+    "terminal": true,
+    "cause": "timeout",
+    "audit_action": "state"
+   }
+  }
+ ]
+}
