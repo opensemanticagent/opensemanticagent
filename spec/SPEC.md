@@ -1,6 +1,6 @@
 # Open Semantic Agent (OSA) Specification
 
-**Version:** 0.6 (draft) · **Status:** RFC · **License:** Apache-2.0 · **Website:** https://opensemanticagent.org
+**Version:** 0.7 (draft) · **Status:** RFC · **License:** Apache-2.0 · **Website:** https://opensemanticagent.org
 
 The key words MUST, SHOULD and MAY are used as in RFC 2119.
 
@@ -37,6 +37,9 @@ An OSA bus does not replace durable storage or ordering. Those stay the transpor
 | **Assembly** | An output built only from approved claims, as a manifest of segments (§6.15, 0.6) |
 | **Trust level** | How strongly a claim is backed: `issuer_verified`, `evidence_anchored`, `attested` or `self_asserted` (§6.13, 0.6) |
 | **Profile** | A published extension of the core for one domain, such as hiring (§13, 0.6) |
+| **Placement** | Where a decision ran: on the publisher's device, on the bus, or on the subscriber's device (§14, 0.7) |
+| **Edge decision** | A decision made on a device rather than the bus, signed by that device (§14, 0.7) |
+| **Model manifest** | The bus's signed list of models allowed at the edge (§14.6, 0.7) |
 
 ## 3. Envelope
 
@@ -167,7 +170,7 @@ Requirements:
 - Every stored vector MUST carry an `embedder` object: `provider`, `model`, `version`, `dim` and `hash` (a content hash of the model weights).
 - Tier 1 MUST compare vectors only when their `embedder` objects are identical. On a mismatch the implementation MUST re-embed with one model or escalate to Tier 2, and MUST NOT compare.
 - Thresholds stay calibrated per embedder (above).
-- **Vectors the bus did not compute.** The Tier 1 guard (below) reads text, so it cannot inspect a vector, and a crafted vector can sit close to every intent. A bus MUST NOT auto-accept at Tier 1 on a vector it did not compute unless it re-embeds the text and the two vectors agree within the model's published tolerance. It MAY reject on such a vector, because a rejection cannot be an injection success.
+- **Vectors the bus did not compute.** The Tier 1 guard (below) reads text, so it cannot inspect a vector, and a crafted vector can sit close to every intent. A bus MUST NOT auto-accept at Tier 1 on a vector it did not compute unless it re-embeds the text and the two vectors agree within the model's published tolerance. It MAY reject on such a vector, because a rejection cannot be an injection success. From 0.7, a vector also counts as computed by the bus when it comes with a valid signed edge decision (§14.3) made with a model `active` in the bus's manifest (§14.6), for an envelope below `content` sensitivity.
 - Implementations running one embedder on different hardware SHOULD widen δ by the embedder's measured numeric drift, so scores near the threshold escalate instead of flipping between devices.
 
 **Tier 0 is the only free tier.** Producers SHOULD encode cheap, deterministic predicates (record type, size, namespace, keyword rules) as topics or headers, so that subscriptions can use them at Tier 0 and only plausible candidates reach the embedding and judge tiers.
@@ -518,6 +521,12 @@ Schema: `schemas/audit.schema.json`. One record per decision:
 - `assemble` (§6.15): `envelope_id` is the assembly; `segments` (each segment's `id`, `claim_ids`, `requirement_ids`, `method` and check result) and `fact_check`. `outcome` is the `fact_check` value.
 - `state` (§6.16): `envelope_id` is the state envelope; `outcome` is the new state.
 
+**Edge records (0.7).** Every record MAY carry `placement`: `publisher_edge`, `broker` (the default) or `subscriber_edge` (§14.1).
+- `edge_decision`: a decision made on a device. It carries `placement` (not `broker`), `device` (the device's subject URI), `input_hash`, `outcome`, `tier`, `score` where the tier gives one, `model_hash` for Tier 1 and Tier 2, and `signature` (§14.3).
+- `edge_disagreement`: the bus re-decided an edge decision and got a different result. `envelope_id` as in the edge decision, `decision_id` of the bus's own decision, `device`, `placement` (where the edge decision ran), `edge_outcome`, `broker_outcome` and `sample` (true when the re-decision was a sample rather than required). `outcome` is `broker_outcome`.
+- `edge_rights`: `device` and `outcome` `granted`, `suspended` or `restored`; `tier: 0`. `envelope_id` names the envelope that triggered the change, or is `none`.
+- `model_status`: `model_hash` and `outcome` `active`, `deprecated` or `revoked`; `tier: 0`; `envelope_id` is `none`.
+
 **Replay guarantee:** given the same envelope, manifest, model version and prompt hash, a conformant implementation MUST be able to re-run the decision and report whether it reproduces. From 0.6 this covers `match` and `assemble`: the same claims, requirements and embedder MUST give the same outcomes, and an assembly with `generated` segments MUST reproduce its fact-check result and final text, though not the model's draft.
 
 ## 9. Agent interface
@@ -659,7 +668,7 @@ An implementation that offers `webpush` MUST follow this binding.
 | **L1 Semantic** | L0 + Tier 1, §6.1, §6.3, §9.1 |
 | **L2 Agentic** | L1 + Tier 2, §6.2, §6.4–6.7 |
 
-Metrics (§6.9), alerts (§6.10), recommendations (§6.11), notification records and delivery (§6.12, §9.4), claims, requirements, assembly and process state (§6.13–§6.16), stream resume (§9.3) and the read-only query tools (§9.1) are OPTIONAL at every level. An implementation that offers one MUST follow it as written. Tool annotations (§9.1) apply to every MCP tool an implementation exposes, at any level.
+Metrics (§6.9), alerts (§6.10), recommendations (§6.11), notification records and delivery (§6.12, §9.4), claims, requirements, assembly and process state (§6.13–§6.16), edge placement (§14), stream resume (§9.3) and the read-only query tools (§9.1) are OPTIONAL at every level. An implementation that offers one MUST follow it as written. Tool annotations (§9.1) apply to every MCP tool an implementation exposes, at any level.
 
 **Edge library (`runtime: edge`, 0.6).** An implementation MAY conform at L1 as a library on one device, without a bus. It runs Tier 0 and Tier 1 locally under `model_policy.tier: max_tier_1`, makes no network calls while matching or assembling, passes the fixtures offline, and need not implement the §9.1 MCP server. `IMPLEMENTATIONS.md` lists it as `L1 (runtime: edge)`.
 
@@ -680,11 +689,22 @@ The conformance fixtures (`conformance/fixtures/`) publish fixed envelopes, mani
 - **Invented facts:** the deterministic fact check (§6.15) stops a model adding the facts it recognises to an output. It is a floor, not a guarantee.
 - **Claim privacy:** claims are `content`, strict by default, and SHOULD stay on the holder's device; only the claims a match uses are disclosed (§6.13).
 - **Requester honesty:** requirement sets without requester claims are shown as unverified (§6.14).
+- **Lying devices:** edge decisions are signed with keys that cannot leave the device, may only make handling stricter, and are re-decided always for `content` and `secret` and by sample otherwise; a device that disagrees too often loses edge rights (§14). Over-protection costs availability, so `strict` envelopes and `critical` alerts cannot be withheld at the edge.
+- **Model tampering and drift:** edge models are identified by content hash, loaded with Subresource Integrity from a signed manifest, listed only after reproducing golden outputs within tolerance, and revocable (§14.6).
+- **Stolen keys and stale devices:** keys are non-exportable; decisions naming a revoked model are rejected on reconnect (§14.6).
+- **Unverifiable local decisions:** decisions over data that never leaves a device are signed and replayable, but the bus cannot check them; they are reported separately (§14.5, §14.9).
 - **Advice:** recommendations (§6.11) are proposals. Consumers never run an action or command without a person's confirmation, and agents that read recommendations treat them as data, not instructions.
 
 ## 12. Versioning
 
 `spec` in the envelope follows `osa/<major>.<minor>`. A minor version only adds features. A major version may break compatibility and requires a migration note.
+
+### Changes in 0.7
+All additive. Implementations MUST accept `osa/0.1` to `osa/0.7` envelopes.
+- §14: edge placement. `placement` on every decision; stricter-only rules at the edge, and `strict` envelopes and `critical` alerts never withheld there; signed decisions (JWS with a detached JCS payload); device keys and edge rights; broker re-decision of every `content` and `secret` release and of a sample of the rest; a signed model manifest with golden outputs, staged rollout and revocation (`schemas/manifest.schema.json`); a replay reference path; capability levels; reporting.
+- §5: a vector with a valid signed edge decision counts as computed by the bus, below `content`.
+- §8: `edge_decision`, `edge_disagreement`, `edge_rights` and `model_status` records; `placement`, `device`, `model_hash`, `signature`, `sample`, `edge_outcome` and `broker_outcome`.
+- §10: edge placement is OPTIONAL at every level. §11: lying devices, model tampering and drift, stolen keys and stale devices, unverifiable local decisions.
 
 ### Changes in 0.6
 All additive. Implementations MUST accept `osa/0.1` to `osa/0.6` envelopes.
@@ -734,6 +754,104 @@ A profile extends the core for one domain (hiring, documents, procurement) witho
 - **Limits.** A profile MUST NOT redefine core fields, content types, trust levels, direction rules (labels only raised, trust only lowered) or audit semantics. It MAY add vocabulary, constraints and a trust weighting (§6.14).
 - **Versions.** Profiles version independently as `<name>/<major>.<minor>` and are named in the envelope's `profile` (§3).
 - **Normalisation.** Fact normalisation (for example `k8s` and `Kubernetes`, `5 years` and `five years`) SHOULD be a closed list of equivalences, so the fact check stays deterministic and reviewable.
+
+## 14. Edge placement (OPTIONAL, 0.7)
+
+Most decisions the bus makes are cheap: topic matches, label checks, redaction, dedupe, a small embedding. They can run on the device that holds the data, before anything is sent or after it arrives, which cuts traffic, bus load and large-model calls. This section says how a decision may run on a device without the bus having to trust that device. No single device is trusted; the system is.
+
+### 14.1 Placement
+
+Every decision has a `placement`:
+
+| `placement` | Where it ran |
+|---|---|
+| `publisher_edge` | On the sender's device, before sending |
+| `broker` | On the bus, as before 0.7 |
+| `subscriber_edge` | On the receiver's device, after delivery |
+
+- Any tier MAY run at any placement, subject to §14.2, §14.5 and §14.8. Suited to the publisher edge: Tier 0 and Tier 1 classification, label checks (§3), redaction (§6.8), dedupe (§6.3) and summaries (§6.4). Suited to the subscriber edge: final filtering, and matching and assembly (§6.13–§6.15).
+- Whatever an edge decided, the bus MUST still apply clearance and redaction (§6.8), label checks (§3) and `hints.strict` to every delivery it makes. An edge decision can narrow what the bus does, never widen it.
+
+### 14.2 Direction rules at the edge
+
+An edge decision may only make handling stricter. It MAY raise sensitivity, lower trust (§6.13), redact more, and withhold or drop an envelope. It MUST NOT lower sensitivity, raise trust, redact less, or release an envelope that the bus's policy would withhold. A decision that would loosen anything MUST be deferred to the bus, which decides it as before 0.7. A lying device can then over-protect, but not leak.
+
+Stricter is not always safer: withholding protects confidentiality and costs availability. So:
+- A device MUST NOT drop or withhold an envelope that carries `hints.strict: true` or is a `critical` alert (§6.10). It sends them as published, as safety alarms are in Appendix A.2.
+- A device MUST NOT run Tier 1 or Tier 2 on an envelope that §3 handles as `strict`, at any placement.
+- A publisher-edge drop SHOULD still send an `edge_decision` record (with `input_hash`, without the payload), so drops are counted and can be sampled.
+
+### 14.3 Signed decisions
+
+- A device MUST sign every `edge_decision` record with a key it cannot export: for example a WebCrypto key created with `extractable: false`, or a key held by the platform's secure hardware.
+- **Format.** `signature` is a JWS (RFC 7515) in compact serialization with a detached payload (`<header>..<signature>`, RFC 7515 Appendix F). The protected header carries `alg` (`EdDSA` with Ed25519, or `ES256`) and `kid` (the registered key id). The payload is the record without its `signature` field, canonicalised with the JSON Canonicalization Scheme (RFC 8785).
+- The bus MUST reject an edge decision that is unsigned, whose signature does not verify, whose `kid` is not registered for its `device`, or that names a `model_hash` not `active` in the manifest (§14.6). Tier 1 and Tier 2 edge decisions MUST name their model. A rejected decision is decided again by the bus.
+
+### 14.4 Device keys and edge rights
+
+- A device registers its public key with the bus under its subject URI (`device://…`, §3) and receives a `kid`. How a device proves its identity at registration is a deployment choice; the bus SHOULD record which method it used.
+- Edge rights are per device. The bus grants them after registration and a capability check (§14.8), suspends them when the device disagrees too often (§14.5), and restores them after a fresh check. Each change writes an `edge_rights` record (§8). A device without edge rights sends envelopes for the bus to decide, as before 0.7.
+
+### 14.5 Bus verification
+
+- **Always.** The bus MUST re-decide every edge decision that releases or routes an envelope labelled `content` or `secret`, or raised to either by a label check (§3).
+- **By sample.** The bus MUST re-decide a random sample of the other edge decisions it receives. The rate is bus policy, SHOULD be at least 1%, and MUST be recorded in the audit log whenever it changes.
+- **Disagreements.** When a re-decision differs from the edge decision, the bus acts on its own result and writes an `edge_disagreement` record (§8). A device's disagreement rate is the share of its re-decided decisions that differed. When the rate is over a policy threshold, measured over at least a policy minimum number of re-decided decisions, the bus MUST suspend the device's edge rights.
+- **What the bus never sees.** Decisions over data that never reaches the bus (for example matching a claim library that stays on its holder's device, §6.13) cannot be re-decided by it. They are still signed and replayable (§14.7) by anyone the holder discloses them to, and they MUST be counted separately in reports (§14.9).
+
+### 14.6 Model manifest
+
+The bus publishes a signed manifest of the models allowed at the edge, shaped as `schemas/manifest.schema.json`. Each entry has:
+
+| Field | Meaning |
+|---|---|
+| `model_hash` | Content hash of the model file: the model's identity |
+| `name`, `version` | Readable identity |
+| `task` | The tier or capability it serves (for example `tier1.embedding`) |
+| `format` | For example `onnx` or `gguf` |
+| `size_bytes` | Download size |
+| `url` | Where to download it. Devices MUST check the file against `model_hash` before use (Subresource Integrity in browsers) |
+| `runtimes` | The runtimes and paths it is listed for (for example `wasm-cpu`, `webgpu`) |
+| `golden_ref` | The golden inputs and outputs it must reproduce |
+| `tolerance` | The largest numeric difference from the golden outputs allowed |
+| `rollout` | The share of devices allowed to use it, from 0 to 1 |
+| `status` | `active`, `deprecated` or `revoked` |
+
+- **Listing.** A model is listed `active` only after it reproduces its golden outputs within `tolerance` on every runtime in `runtimes`.
+- **Signature.** The manifest's `signature` is a JWS as in §14.3, over the manifest without its `signature` field, by a key the bus publishes.
+- **Staged rollout.** A device is in a model's rollout when the first 8 bytes of SHA-256(`<device subject URI>` + `"
+"` + `<model_hash>`), read as an unsigned big-endian integer and divided by 2^64, are below `rollout`. The same devices stay in as the share grows. The bus SHOULD watch disagreement rates (§14.5) at each stage before widening.
+- **Revocation.** `status: revoked` is the kill switch. A device MUST stop using a revoked model at its next manifest fetch and move down a capability level (§14.8). The bus MUST reject decisions that name a revoked model, including decisions made offline and sent on reconnect, and decide those envelopes itself. Each status change writes a `model_status` record (§8).
+
+### 14.7 Replay reference path
+
+- The reference path for replaying an edge decision is CPU inference with a pinned runtime version, on one thread, with no relaxed or fused floating-point operations (for example WebAssembly without relaxed SIMD). Golden outputs are made on it. Other paths, such as a GPU, MAY be used for speed.
+- An edge decision record (§8) carries what replay needs: `input_hash`, `model_hash`, `tier`, `outcome`, `score` and `placement`, under its signature.
+- Replay reruns the decision on the reference path and reports whether the outcome reproduces. A live result on another path that differs from the reference is reported as such, not hidden. The ambiguity band (§5), widened by the embedder's measured drift, keeps these cases rare.
+
+### 14.8 Capability levels
+
+When it loads, a device runs a capability check and takes one level:
+
+| Level | What runs on the device |
+|---|---|
+| `edge_full` | Tier 0, Tier 1 and the capabilities the bus assigns it |
+| `edge_tier0` | Tier 0 and label checks only |
+| `broker_only` | Nothing: the bus decides, as before 0.7 |
+
+A device MAY move down a level at any time (low battery, a revoked model, lost edge rights). Moving up needs a fresh capability check, and edge rights for any level above `broker_only`.
+
+### 14.9 Reporting
+
+An implementation that offers edge placement SHOULD publish, per period:
+1. the share of decisions made at the edge;
+2. the bytes not sent because of edge decisions;
+3. the bus compute saved compared with deciding everything on the bus;
+4. the Tier 2 calls avoided;
+5. the edge–bus disagreement rate, per model version;
+6. the share of edge decisions the bus could not re-decide (§14.5).
+
+It MAY publish them as metrics (§6.9) named `osa.edge.*`.
 
 ---
 

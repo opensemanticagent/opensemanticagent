@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import io
 import json
 import unittest
@@ -177,6 +179,76 @@ class McpTest(unittest.TestCase):
         old = {"spec": "osa/0.6", "id": "x", "source": "svc://a", "time": "2026-12-03T10:00:00Z", "data": {},
                "osa": {"kind": "claim"}}
         self.assertFalse(spec.validate("envelope", old)["valid"])  # osa.kind stays bus-only; claims are typed by content_type
+
+    def test_v0_7_schema_cases(self):
+        fx = tool("osa_get_fixture", name="envelopes_v0_7")["structuredContent"]
+        self.assertGreaterEqual(len(fx["cases"]), 18)
+        for c in fx["cases"]:
+            r = tool("osa_validate", kind=c["schema"], document=c["document"])["structuredContent"]
+            self.assertEqual(r["valid"], c["valid"], (c["name"], r["errors"]))
+
+    def test_v0_7_handling_follows_the_rules(self):
+        fx = tool("osa_get_fixture", name="envelopes_v0_7")["structuredContent"]
+        ids = {s["id"] for s in tool("osa_list_sections")["structuredContent"]["sections"]}
+        sens, trust = ["metadata", "content", "secret"], spec.schema("claim")["$defs"]["trust"]["enum"]
+        for h in fx["handling"]:
+            g, e = h["given"], h["expect"]
+            self.assertIn(h["section"], ids, h["name"])
+            if "loosens" in e:  # a decision that loosens anything is deferred to the bus
+                if "label" in g:
+                    loosens = sens.index(g["edge_outcome"]["sensitivity"]) < sens.index(g["label"])
+                else:
+                    loosens = trust.index(g["edge_outcome"]["trust"]) < trust.index(g["trust"])
+                self.assertEqual((e["loosens"], e["deferred"]), (loosens, loosens), h["name"])
+            env = g.get("envelope")
+            if env and g.get("edge_outcome") == "drop":  # strict envelopes and critical alerts are never withheld
+                critical = env.get("data", {}).get("severity") == "critical"
+                self.assertTrue(env.get("hints", {}).get("strict") or critical, h["name"])
+                self.assertFalse(e["allowed"], h["name"])
+            if "policy" in g:  # suspension needs the threshold and the minimum count
+                rate = g["disagreed"] / g["redecided"]
+                self.assertAlmostEqual(rate, e["rate"], 6)
+                p = g["policy"]
+                self.assertEqual(e["suspended"], rate > p["threshold"] and g["redecided"] >= p["min_redecided"], h["name"])
+            if "in_rollout" in e:  # §14.6 rollout rule, recomputed
+                for d, want in e["in_rollout"].items():
+                    h8 = hashlib.sha256(f"{d}\n{g['model_hash']}".encode()).digest()[:8]
+                    self.assertEqual(int.from_bytes(h8, "big") / 2**64 < g["rollout"], want, d)
+            if "max_difference" in g:
+                self.assertEqual(e["listed"], all(v <= g["tolerance"] for v in g["max_difference"].values()))
+            if "signing_input" in g:  # the payload is the JCS form of the record without its signature
+                d = {k: v for k, v in g["decision"].items() if k != "signature"}
+                self.assertEqual(g["signing_input"], json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
+
+    def test_v0_7_signatures_verify(self):
+        try:
+            from cryptography.exceptions import InvalidSignature
+            from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+        except ImportError:
+            self.skipTest("cryptography is not installed")
+        fx = spec.fixture("envelopes_v0_7")
+        key = Ed25519PublicKey.from_public_bytes(base64.urlsafe_b64decode(fx["test_key"]["public_key_jwk"]["x"] + "="))
+
+        def verifies(record):
+            head, _, sig = record["signature"].partition("..")
+            body = {k: v for k, v in record.items() if k != "signature"}
+            payload = base64.urlsafe_b64encode(json.dumps(body, sort_keys=True, separators=(",", ":"),
+                                                          ensure_ascii=False).encode()).rstrip(b"=").decode()
+            try:
+                key.verify(base64.urlsafe_b64decode(sig + "=" * (-len(sig) % 4)), f"{head}.{payload}".encode())
+                return True
+            except InvalidSignature:
+                return False
+        for h in fx["handling"]:
+            if "signature_valid" in h["expect"]:
+                self.assertEqual(verifies(h["given"]["decision"]), h["expect"]["signature_valid"], h["name"])
+
+    def test_v0_7_sections_and_schema(self):
+        self.assertIn("Edge placement", tool("osa_get_section", section="14")["structuredContent"]["title"])
+        for sid in ("14.1", "14.3", "14.6", "14.9"):
+            self.assertTrue(tool("osa_get_section", section=sid)["structuredContent"]["text"])
+        self.assertIn("manifest", tool("osa_get_schema", name="manifest")["structuredContent"]["$id"])
+        self.assertTrue(tool("osa_search_spec", query="cannot be withheld at the edge")["structuredContent"]["matches"])
 
     def test_stdio(self):
         out = io.StringIO()
