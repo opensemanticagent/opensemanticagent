@@ -129,12 +129,16 @@
             "minLength": 1
           },
           "description": "Names of the label checks that fired, never the matched text (0.5, §3)"
+        },
+        "trust": {
+          "$ref": "https://opensemanticagent.org/schemas/claim.schema.json#/$defs/trust",
+          "description": "The trust level the bus handles a claim at after verification; never higher than data.trust (0.6, §6.13)"
         }
       }
     },
     "subject": {
       "type": "string",
-      "description": "What the envelope is about, when not the producer (0.3, §3). A URI such as device://, svc://, agent://, process://"
+      "description": "What the envelope is about, when not the producer (0.3, §3). A URI such as device://, svc://, agent://, process://, person:// or org:// (0.6)"
     },
     "correlation": {
       "type": "object",
@@ -152,6 +156,28 @@
           "type": "string",
           "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
           "description": "W3C Trace Context traceparent"
+        }
+      }
+    },
+    "profile": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*/\\d+\\.\\d+$",
+      "description": "Profile the envelope conforms to (0.6, §3, §13)"
+    },
+    "embedding": {
+      "type": "object",
+      "required": [
+        "embedder",
+        "vector_ref"
+      ],
+      "description": "A vector by reference, never inline (0.6, §3, §5)",
+      "properties": {
+        "embedder": {
+          "$ref": "#/$defs/embedder"
+        },
+        "vector_ref": {
+          "type": "string",
+          "minLength": 1
         }
       }
     }
@@ -232,6 +258,116 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "content_type": {
+            "const": "application/vnd.osa.claim+json"
+          }
+        },
+        "required": [
+          "content_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "https://opensemanticagent.org/schemas/claim.schema.json"
+          }
+        },
+        "required": [
+          "subject"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "content_type": {
+            "const": "application/vnd.osa.requirements+json"
+          }
+        },
+        "required": [
+          "content_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "https://opensemanticagent.org/schemas/requirements.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "content_type": {
+            "const": "application/vnd.osa.assembly+json"
+          }
+        },
+        "required": [
+          "content_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "https://opensemanticagent.org/schemas/assembly.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "content_type": {
+            "const": "application/vnd.osa.state+json"
+          }
+        },
+        "required": [
+          "content_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "https://opensemanticagent.org/schemas/state.schema.json"
+          }
+        }
+      }
     }
-  ]
+  ],
+  "$defs": {
+    "embedder": {
+      "type": "object",
+      "required": [
+        "provider",
+        "model",
+        "version",
+        "dim",
+        "hash"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "dim": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "hash": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
 }

@@ -1,6 +1,6 @@
 # Open Semantic Agent (OSA) Specification
 
-**Version:** 0.5 (draft) · **Status:** RFC · **License:** Apache-2.0 · **Website:** https://opensemanticagent.org
+**Version:** 0.6 (draft) · **Status:** RFC · **License:** Apache-2.0 · **Website:** https://opensemanticagent.org
 
 The key words MUST, SHOULD and MAY are used as in RFC 2119.
 
@@ -32,6 +32,11 @@ An OSA bus does not replace durable storage or ordering. Those stay the transpor
 | **Sample** | One numeric measurement inside a metrics envelope (§6.9, 0.3) |
 | **Alert** | An envelope that opens or closes a condition someone should act on (§6.10, 0.3) |
 | **Recommendation** | An envelope with ranked advice for a condition, linked to the envelope it answers (§6.11, 0.4) |
+| **Claim** | An envelope stating something about a person or organisation, with its evidence and trust level (§6.13, 0.6) |
+| **Requirement set** | An envelope listing what a party requires, each requirement matched against claims (§6.14, 0.6) |
+| **Assembly** | An output built only from approved claims, as a manifest of segments (§6.15, 0.6) |
+| **Trust level** | How strongly a claim is backed: `issuer_verified`, `evidence_anchored`, `attested` or `self_asserted` (§6.13, 0.6) |
+| **Profile** | A published extension of the core for one domain, such as hiring (§13, 0.6) |
 
 ## 3. Envelope
 
@@ -74,6 +79,19 @@ Every message MUST be wrapped in an envelope. Schema: `schemas/envelope.schema.j
 
   When a check fires, the bus MUST raise the level it handles the envelope at, never lower it, and record the result under the reserved `osa` key: `osa.sensitivity` (the level the bus handles it at) and `osa.label_checks` (the names of the checks that fired, never the text that matched). It MUST write an audit record with `action: "relabel"` (§8). Downstream consumers MUST use the higher of `labels.sensitivity` and `osa.sensitivity`. A raised envelope MUST be handled as `strict` whatever `hints.strict` says, because the publisher's opt-in to models was made under the wrong label. A bus SHOULD count raised labels per `source` and MAY publish the count as the metric `osa.label.raised` (§6.9), so a publisher that mislabels can be found and fixed.
 - **What the checks cannot see (0.5).** Deterministic checks find credentials and misplaced free text. They do not find sensitive meaning in ordinary prose, such as a private detail written in a plain sentence. For that case the label remains the publisher's claim; the protection is that `content` is strict by default, that labels are only ever raised, and that each label is tied to its `source`. Implementations MUST NOT describe label checks as a guarantee that unlabelled or mislabelled content is caught.
+- **Profile (0.6).** `profile` MAY name the profile (§13) an envelope conforms to, as `<name>/<major>.<minor>` (for example `ora/0.4`). Without it the envelope is core only. A bus that knows the profile MUST validate `data` against the profile's schema for the envelope's `content_type`, in addition to the core schema; a bus that does not know it validates against the core schema only.
+- **People and organisations (0.6).** Two more `subject` forms: `person://<id>` and `org://<id>`. The id is an opaque identifier chosen by the implementation, never an email address, phone number or legal name.
+- **Embeddings (0.6).** A publisher MAY attach `embedding`: `{ "embedder": {...}, "vector_ref": "<ref>" }`, where `embedder` identifies the model as in §5 (Embedder provenance) and `vector_ref` names a vector stored through the StoreAdapter (§7). Vectors MUST NOT be inlined in envelopes. How a bus may use a vector it did not compute is in §5.
+- **Claims, requirements, assemblies and process state (0.6).** These are typed by `content_type`, like metrics and alerts, and the bus never writes them into `osa.kind`:
+
+  | `content_type` | Topic | Section |
+  |---|---|---|
+  | `application/vnd.osa.claim+json` | `claim.<profile or kind>` | §6.13 |
+  | `application/vnd.osa.requirements+json` | `requirements.<profile or kind>` | §6.14 |
+  | `application/vnd.osa.assembly+json` | `assembly.<profile or kind>` | §6.15 |
+  | `application/vnd.osa.state+json` | `state.<process>` | §6.16 |
+
+  They describe people or organisations, so they SHOULD carry `labels.sensitivity: "content"`, and evidence quotes SHOULD be listed in `labels.pii`. Under the rule above, a `content` envelope without `hints.strict` is handled as `strict`; a publisher that wants claims or requirements matched at Tier 1 or Tier 2 sets `hints.strict: false` explicitly.
 
 ## 4. Subscription manifest
 
@@ -144,6 +162,13 @@ Requirements:
 **Tier 1 accept edge (0.2).** By default, Tier 1 auto-accepts at `score ≥ threshold + δ`. A subscription MAY set `match.accept_above` to move only that edge; the reject edge stays at `threshold − δ`. With `accept_above: 1.0`, Tier 1 never auto-accepts: it only rejects confident misses, and the judge decides the rest.
 - Similarity scales are embedder-specific. An implementation SHOULD NOT auto-accept at Tier 1 with a threshold that was not calibrated for the embedder in use, and SHOULD use `accept_above: 1.0` until it is. In a live run on Wikipedia edits, an uncalibrated threshold auto-accepted 82–85 of 85 edits for two unrelated intents, while the judge rejected every edit it saw.
 - The reject edge MAY be calibrated from a small sample labeled by the Tier 2 judge, set just under the lowest-scoring positive so that no known positive is dropped. Whether this saves anything depends on the data, so measure it. In the live news sample, the lowest-scoring candidate was itself a positive, so the calibrated edge rejected none of the 27. The savings came from Tier 0 instead.
+
+**Embedder provenance (0.6).** A similarity score means something only between vectors from the same model.
+- Every stored vector MUST carry an `embedder` object: `provider`, `model`, `version`, `dim` and `hash` (a content hash of the model weights).
+- Tier 1 MUST compare vectors only when their `embedder` objects are identical. On a mismatch the implementation MUST re-embed with one model or escalate to Tier 2, and MUST NOT compare.
+- Thresholds stay calibrated per embedder (above).
+- **Vectors the bus did not compute.** The Tier 1 guard (below) reads text, so it cannot inspect a vector, and a crafted vector can sit close to every intent. A bus MUST NOT auto-accept at Tier 1 on a vector it did not compute unless it re-embeds the text and the two vectors agree within the model's published tolerance. It MAY reject on such a vector, because a rejection cannot be an injection success.
+- Implementations running one embedder on different hardware SHOULD widen δ by the embedder's measured numeric drift, so scores near the threshold escalate instead of flipping between devices.
 
 **Tier 0 is the only free tier.** Producers SHOULD encode cheap, deterministic predicates (record type, size, namespace, keyword rules) as topics or headers, so that subscriptions can use them at Tier 0 and only plausible candidates reach the embedding and judge tiers.
 
@@ -324,6 +349,117 @@ A notification record says what happened when the bus tried to tell a person abo
 - **Never personal data.** `recipient` is a `contact://` URI. Records MUST NOT contain addresses, phone numbers, device tokens, push subscription endpoints or the notification text. `error` MUST NOT repeat any of them.
 - **Advice outcomes.** When a person answers `done` or `dismissed` from a notification that carried advice, the implementation SHOULD also publish the matching recommendation state (§6.11, Lifecycle), with `taken` for `done`.
 
+### 6.13 Claims and evidence (OPTIONAL, 0.6)
+
+A claim states something about a person or organisation and says what backs it: `content_type: "application/vnd.osa.claim+json"`, with `data` shaped as `schemas/claim.schema.json`. The envelope's `subject` names who or what the claim is about and is REQUIRED for claims.
+
+```json
+{
+  "spec": "osa/0.6",
+  "profile": "ora/0.4",
+  "id": "clm-7f2a",
+  "topic": "claim.ora",
+  "source": "agent://pyj/holder/cand-42",
+  "subject": "person://cand-42",
+  "time": "2026-12-03T13:00:00Z",
+  "content_type": "application/vnd.osa.claim+json",
+  "hints": { "strict": false },
+  "labels": { "sensitivity": "content", "pii": ["evidence.quote"] },
+  "data": {
+    "assertion": "Led two engineering teams across fraud protection and digital-wallet provisioning",
+    "valid_from": "2022-08",
+    "valid_to": "2025-02",
+    "variants": {
+      "short": "Led two Acme Pay teams in fraud and wallets",
+      "medium": "Led two Acme Pay engineering teams across fraud protection and digital-wallet provisioning"
+    },
+    "evidence": [
+      { "type": "document_anchor", "ref": "doc:experience-letter-acme-pay", "quote": "managed two engineering teams",
+        "region": "p1:212,340,480,362", "hash": "sha256:9f2c…" }
+    ],
+    "trust": "evidence_anchored",
+    "approved_by": "person://cand-42",
+    "tags": ["engineering-leadership", "payments", "fraud"]
+  }
+}
+```
+
+- **Fields.** `assertion` (the claim in plain words), `evidence` and `trust` are REQUIRED. `valid_from` and `valid_to` give the period the claim covers. `variants` MAY hold approved shorter or longer wordings (`short`, `medium`, `long`). `tags` MAY list skills or topics from a profile's vocabulary. `approved_by` names the person who approved the claim, as a subject URI. The *approved claim* is `assertion` with its `variants`, `valid_from`, `valid_to` and `tags`; `approved_by` approves all of them.
+- **Evidence.** Each item has a `type` and a `ref`: `issuer_credential` (a credential signed by its issuer, such as a W3C Verifiable Credential), `document_anchor` (a quoted region of a document the holder has; `quote`, `region` and `hash` REQUIRED) or `attestation` (a statement signed by a named person). `hash` is a content hash of the referenced item. `evidence` MAY be empty only when `trust` is `self_asserted`.
+- **Trust levels.** Strongest first: `issuer_verified`, `evidence_anchored`, `attested`, `self_asserted`.
+- **Trust is the publisher's claim, and only ever lowered.** A bus or consumer MAY handle a claim at a lower trust level than its `trust` when evidence fails verification, and MUST NOT handle it at a higher one. A bus that lowers trust records the level it handles the claim at as `osa.trust` and writes a `verify` audit record (§8) with `trust_from` and `trust_to`. Downstream consumers MUST use the lower of `trust` and `osa.trust`.
+- **Verification.** For `issuer_credential`, a verifier MUST check the signature and the issuer, and that the credential covers the assertion. For `attestation`, it MUST check the signature against the attester's registered key. For `document_anchor`, it MUST recompute the content hash of the document and confirm that the quote occurs in the region. A check that fails lowers trust to the highest level the claim's other evidence supports, or to `self_asserted`.
+- **Documents the verifier cannot see.** Document anchors are verified where the document is. A verifier that cannot obtain the referenced document MUST NOT keep `evidence_anchored` on its own authority. It keeps it only when a `verify` record for the same `hash`, from a party that held the document, is presented; otherwise it lowers trust as above.
+- **What anchors prove.** A hash check proves that the quote is in the document and that the document has not changed. It does not prove the document is genuine. Implementations MUST NOT describe `evidence_anchored` as proof that a document is authentic.
+- **Approval.** A claim without `approved_by` MUST NOT be used in matching (§6.14) or assembly (§6.15).
+- **Privacy.** Claims are about people. Implementations SHOULD keep a holder's claims on the holder's device and disclose only the claims a match uses.
+
+### 6.14 Requirements (OPTIONAL, 0.6)
+
+A requirement set says what a party requires: `content_type: "application/vnd.osa.requirements+json"`, with `data` shaped as `schemas/requirements.schema.json`. Each requirement is matched against claims (§6.13) by the decision engine (§5), with the claim as the message and the requirement as the subscription.
+
+```json
+{
+  "requirements": [
+    { "id": "R1", "level": "must", "match": { "intent": "has led engineering teams", "threshold": 0.72 },
+      "min_trust": "evidence_anchored", "evidence_types": ["issuer_credential", "document_anchor"] },
+    { "id": "R2", "level": "should", "match": { "intent": "logistics or supply chain experience", "threshold": 0.70 },
+      "min_trust": "attested" }
+  ],
+  "requester_claims": ["clm-poster-verified", "clm-opening-funded"]
+}
+```
+
+- **Fields.** Each requirement has an `id` (unique in the set), a `level` (`must` or `should`) and a `match` block that follows §4: `tags` (Tier 0: a claim matches when it carries every listed tag), `intent`, `threshold`, `accept_above` and `min_confidence`. It MAY set `min_trust` (the lowest trust level that satisfies it; default `self_asserted`), `evidence_types` (the evidence types accepted; default any) and `strict: true`, which keeps it at Tier 0 like `hints.strict` (§3).
+- **Requester claims.** `requester_claims` MAY list ids of claims about the requester (for example that the poster is verified or the opening is funded). Verification runs in both directions. A consumer SHOULD show a requirement set without requester claims to the other party as unverified.
+- **Satisfied.** A claim satisfies a requirement when it matches, is approved, its trust after verification is at least `min_trust`, and it has evidence of a type in `evidence_types`.
+- **Outcomes.** One `match` decision (§8) per requirement, with outcome `accepted`, `rejected`, `not_evidenced` or `pending_confirmation`. A claim that matches but falls short on trust or evidence type is recorded with `below_min_trust: true` or `evidence_type_mismatch: true`.
+- **Must requirements.** A `must` requirement MUST NOT be accepted on a Tier 2 verdict alone. A Tier 2 match is recorded as `pending_confirmation`; it becomes `accepted` only with a Tier 0 or Tier 1 decision, or with a person's confirmation, recorded as a `confirm` audit record (§8) naming who confirmed. A `must` requirement whose Tier 1 score falls in the ambiguity band when no Tier 2 reasoner is available is also `pending_confirmation`.
+- **No gap filling.** When no claim satisfies a requirement, the outcome MUST be `not_evidenced`. An implementation MUST NOT generate a claim to fill the gap.
+- **Weighting.** The core records trust and does not weight scores by it. Profiles (§13) MAY define a weighting.
+
+### 6.15 Assembly (OPTIONAL, 0.6)
+
+An assembly is an output (a document, a message, a report) built only from approved claims: `content_type: "application/vnd.osa.assembly+json"`, with `data` shaped as `schemas/assembly.schema.json`. Its `segments` say where each piece of text came from.
+
+```json
+{
+  "assembly": "cover_letter",
+  "requirement_set": "req-set-head-tech",
+  "segments": [
+    { "id": "seg-03", "text": "Led two engineering teams across fraud protection and digital-wallet provisioning at Acme Pay",
+      "role": "claim", "claim_ids": ["clm-7f2a"], "requirement_ids": ["R1"], "method": "edited" },
+    { "id": "seg-04", "text": "I would welcome the chance to talk.", "role": "connective", "method": "verbatim" }
+  ],
+  "fact_check": "passed"
+}
+```
+
+- **Segments.** Each has `id`, `text`, `role` (`claim` or `connective`) and `method`: `verbatim` (an approved wording as is), `variant` (one of the claim's `variants`), `edited` (an approved wording with words kept, deleted or reordered, and terms inserted from the requirement) or `generated` (free generation). A `claim` segment MUST list at least one claim in `claim_ids` and MAY list `requirement_ids`. A `connective` segment cites no claim.
+- **Facts.** A fact is any number, date, duration, organisation, product, person, place, credential or skill term.
+- **Fact check.** Before an assembly is published, the implementation MUST check every segment with deterministic rules that use no model:
+  - every fact in a `claim` segment occurs in the approved claims it cites, after the normalisation its profile defines (§13), or in the requirement text when the segment only repeats the requirement's word for a skill the claim already asserts;
+  - a `connective` segment contains no fact.
+- **Fail closed.** A segment that fails the check MUST be replaced by an approved wording of a claim it cites (its `assertion` or a variant), or dropped. `fact_check` records the result for the assembly: `passed` (every segment passed as written), `replaced` (at least one segment was replaced) or `dropped` (at least one was dropped).
+- **Generation.** `generated` segments are allowed only under these rules. Implementations SHOULD prefer `verbatim`, `variant` and `edited`, whose words come only from the claim and the requirement.
+- **Records.** Every assembly writes an `assemble` audit record (§8) listing the segments with their claim ids, requirement ids, methods and the result of the check.
+- **What the check cannot see.** A deterministic check finds the facts its rules and the profile's vocabulary recognise. It does not find a fact stated in words it does not recognise, nor a true fact framed to mislead. As with label checks (§3), implementations MUST NOT describe the fact check as a guarantee that an output contains no invented facts. The protections are that only approved claims are cited, that generation is optional, and that every segment is recorded.
+
+### 6.16 Process state (OPTIONAL, 0.6)
+
+Exchanges such as an application or an approval move through states, and a party that stops answering leaves the other waiting. A profile (§13) MAY declare a process: its states, the allowed transitions, its terminal states, and for each non-terminal state a maximum time, a timeout and the terminal state to move to at the timeout (for example `expired`).
+
+A state change is an envelope with `content_type: "application/vnd.osa.state+json"`, `data` shaped as `schemas/state.schema.json`, and topic `state.<process>`:
+
+```json
+{ "process": "ora.application", "instance": "app-311", "state": "interviewing", "previous": "screening",
+  "terminal": false, "cause": "transition" }
+```
+
+- **Transitions.** `state` and `previous` MUST be states of the declared process, and the change an allowed transition. Each change writes a `state` audit record (§8).
+- **Overdue.** An instance that stays in a non-terminal state past its maximum time MUST be reported as overdue to every party: a state envelope with the same `state`, `overdue: true` and `cause: "overdue"`. Where notification delivery (§9.4) is offered, it is used. Overdue is not a state.
+- **Timeout.** An instance still in a non-terminal state at its timeout MUST be moved to the declared terminal state, with `cause: "timeout"`. So no instance stays open past its timeout.
+
 ## 7. Adapter interfaces
 
 Language-neutral pseudo-signatures:
@@ -340,12 +476,14 @@ ModelAdapter
   judge(prompt, schema) -> structured_output     # Tier 2
   transform(data, target_schema, instructions) -> data
   summarize(items[], style) -> text
-  meta() -> { provider, model, version, cost_per_1k }
+  meta() -> { provider, model, version, cost_per_1k, dim?, hash? }   # dim and hash REQUIRED for embedders (0.6, §5)
 
 StoreAdapter                                     # audit + history
   append(audit_record)
   query(filter, since) -> records
   metrics(metric, subject, since, until, step) -> rollups   # OPTIONAL, 0.3 (§9.1 metrics_query)
+  put_vector(ref, embedder, vector)                          # OPTIONAL, 0.6 (§3 embedding)
+  get_vector(ref) -> { embedder, vector }                    # OPTIONAL, 0.6
 ```
 
 The bus MUST select models through a **model policy** (by cost, latency or capability), never by hard-coding them.
@@ -373,7 +511,14 @@ Schema: `schemas/audit.schema.json`. One record per decision:
 
 **Relabel records (0.5).** When a label check raises an envelope's sensitivity (§3), the audit record has `action: "relabel"`, `tier: 0`, `outcome` set to the level the bus now handles it at, `sensitivity_from` (the publisher's label, or `none`), `sensitivity_to` and `label_checks` (the checks that fired). Its `reason` MUST NOT quote the text that matched.
 
-**Replay guarantee:** given the same envelope, manifest, model version and prompt hash, a conformant implementation MUST be able to re-run the decision and report whether it reproduces.
+**Claim, requirement and assembly records (0.6).** `envelope_id` names the envelope the decision is about.
+- `match` (§6.14): one per requirement; `envelope_id` is the requirement set. It carries `requirement_id`, the `claim_ids` considered, `outcome` (`accepted`, `rejected`, `not_evidenced` or `pending_confirmation`), the tier and score, and the trust used (`trust_to`). It MAY carry `below_min_trust` and `evidence_type_mismatch`. A `not_evidenced` record has no accepted claim.
+- `verify` (§6.13): `envelope_id` is the claim; `trust_from`, `trust_to` (never higher than `trust_from`) and `tier: 0`. `outcome` is `kept` or `lowered`.
+- `confirm` (§6.14): a person accepted a `pending_confirmation` match; `envelope_id` is the requirement set, with `requirement_id`, `claim_ids` and `confirmed_by` (a subject URI). `outcome` is `accepted` or `rejected`.
+- `assemble` (§6.15): `envelope_id` is the assembly; `segments` (each segment's `id`, `claim_ids`, `requirement_ids`, `method` and check result) and `fact_check`. `outcome` is the `fact_check` value.
+- `state` (§6.16): `envelope_id` is the state envelope; `outcome` is the new state.
+
+**Replay guarantee:** given the same envelope, manifest, model version and prompt hash, a conformant implementation MUST be able to re-run the decision and report whether it reproduces. From 0.6 this covers `match` and `assemble`: the same claims, requirements and embedder MUST give the same outcomes, and an assembly with `generated` segments MUST reproduce its fact-check result and final text, though not the model's draft.
 
 ## 9. Agent interface
 
@@ -514,7 +659,9 @@ An implementation that offers `webpush` MUST follow this binding.
 | **L1 Semantic** | L0 + Tier 1, §6.1, §6.3, §9.1 |
 | **L2 Agentic** | L1 + Tier 2, §6.2, §6.4–6.7 |
 
-Metrics (§6.9), alerts (§6.10), recommendations (§6.11), notification records and delivery (§6.12, §9.4), stream resume (§9.3) and the read-only query tools (§9.1) are OPTIONAL at every level. An implementation that offers one MUST follow it as written. Tool annotations (§9.1) apply to every MCP tool an implementation exposes, at any level.
+Metrics (§6.9), alerts (§6.10), recommendations (§6.11), notification records and delivery (§6.12, §9.4), claims, requirements, assembly and process state (§6.13–§6.16), stream resume (§9.3) and the read-only query tools (§9.1) are OPTIONAL at every level. An implementation that offers one MUST follow it as written. Tool annotations (§9.1) apply to every MCP tool an implementation exposes, at any level.
+
+**Edge library (`runtime: edge`, 0.6).** An implementation MAY conform at L1 as a library on one device, without a bus. It runs Tier 0 and Tier 1 locally under `model_policy.tier: max_tier_1`, makes no network calls while matching or assembling, passes the fixtures offline, and need not implement the §9.1 MCP server. `IMPLEMENTATIONS.md` lists it as `L1 (runtime: edge)`.
 
 The conformance fixtures (`conformance/fixtures/`) publish fixed envelopes, manifests and expected decisions. Implementations measure routing precision and recall against them per model and provider, and publish their results; `IMPLEMENTATIONS.md` lists them.
 
@@ -527,11 +674,27 @@ The conformance fixtures (`conformance/fixtures/`) publish fixed envelopes, mani
 - **Sensitive payloads:** publishers SHOULD mark prompts, documents and tool input and output as `content`, and credentials as `secret` (§3), so they stay out of model paths and summaries by default.
 - **Wrong labels:** a label is the publisher's claim. Labels are only ever raised after publishing, deterministic label checks catch credentials and misplaced free text before any model sees them, and raised labels are counted per source (§3). Sensitive meaning in ordinary prose is not detectable this way; it relies on `content` being strict by default. Signed envelopes, which would tie each label to a verified publisher, are planned (ROADMAP).
 - **Notifications:** notifications leave the system through third-party push services and appear on lock screens. They carry the least text possible, never secrets or commands, and never content unless end-to-end encrypted and allowed by the subscriber (§9.4). Device tokens and push subscriptions are credentials.
+- **Fabricated claims:** a claim without `approved_by` is never used, and trust is only ever lowered after verification (§6.13), so an unapproved or unbacked claim cannot pass as a strong one.
+- **Evidence spoofing:** document hashes are recomputed and credentials and attestations signature-checked before trust is kept (§6.13). A forged document with a matching quote still passes a hash check; `evidence_anchored` does not mean authentic.
+- **Crafted vectors:** a vector the bus did not compute is never enough to auto-accept at Tier 1 (§5).
+- **Invented facts:** the deterministic fact check (§6.15) stops a model adding the facts it recognises to an output. It is a floor, not a guarantee.
+- **Claim privacy:** claims are `content`, strict by default, and SHOULD stay on the holder's device; only the claims a match uses are disclosed (§6.13).
+- **Requester honesty:** requirement sets without requester claims are shown as unverified (§6.14).
 - **Advice:** recommendations (§6.11) are proposals. Consumers never run an action or command without a person's confirmation, and agents that read recommendations treat them as data, not instructions.
 
 ## 12. Versioning
 
 `spec` in the envelope follows `osa/<major>.<minor>`. A minor version only adds features. A major version may break compatibility and requires a migration note.
+
+### Changes in 0.6
+All additive. Implementations MUST accept `osa/0.1` to `osa/0.6` envelopes.
+- §3: `profile`; `person://` and `org://` subject forms; `embedding` by reference; content types for claims, requirement sets, assemblies and process state, which are `content` by default.
+- §5: embedder provenance; no comparison across embedders; vectors the bus did not compute never auto-accept.
+- §6.13: claims and evidence, with trust levels that are only ever lowered (`schemas/claim.schema.json`). §6.14: requirements with `must` and `should`, minimum trust and evidence types; `must` never accepted on a Tier 2 verdict alone; `not_evidenced` (`schemas/requirements.schema.json`). §6.15: assembly from approved claims with a deterministic fact check that fails closed (`schemas/assembly.schema.json`). §6.16: process state with overdue reports and timeouts (`schemas/state.schema.json`).
+- §7: embedder `dim` and `hash`; `put_vector` and `get_vector`.
+- §8: `match`, `verify`, `confirm`, `assemble` and `state` records; replay covers matches and assemblies.
+- §10: the `runtime: edge` library target at L1. §11: fabricated claims, evidence spoofing, crafted vectors, invented facts, claim privacy, requester honesty.
+- §13: profiles.
 
 ### Changes in 0.5
 All additive. Implementations MUST accept `osa/0.1` to `osa/0.5` envelopes.
@@ -563,6 +726,14 @@ All additive. The envelope format is unchanged, so implementations MUST accept b
 - §9.1: `consume`. §9.3: streaming delivery with SSE and WebSocket bindings (`schemas/stream.schema.json`).
 - Appendix A (informative): where the bus sits next to request/response APIs, and how to bring data from wired devices through a phone.
 Each change came from running an implementation against a real Kafka broker and a live public event stream.
+
+## 13. Profiles
+
+A profile extends the core for one domain (hiring, documents, procurement) without forking it.
+- **Contents.** A profile is a published document with its name, its version, the core version it targets, its vocabulary (for example skill tags), JSON Schemas that further constrain the `data` of the core content types, the capabilities it requires, any process it declares (§6.16), its fact normalisation rules (§6.15), and its own conformance fixtures.
+- **Limits.** A profile MUST NOT redefine core fields, content types, trust levels, direction rules (labels only raised, trust only lowered) or audit semantics. It MAY add vocabulary, constraints and a trust weighting (§6.14).
+- **Versions.** Profiles version independently as `<name>/<major>.<minor>` and are named in the envelope's `profile` (§3).
+- **Normalisation.** Fact normalisation (for example `k8s` and `Kubernetes`, `5 years` and `five years`) SHOULD be a closed list of equivalences, so the fact check stays deterministic and reviewable.
 
 ---
 

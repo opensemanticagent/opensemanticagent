@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opensemanticagent.org/schemas/state.schema.json",
+  "title": "Open Semantic Agent Process State Data (SPEC 0.6 §6.16)",
+  "description": "The data of an envelope whose content_type is application/vnd.osa.state+json",
+  "type": "object",
+  "required": [
+    "process",
+    "instance",
+    "state",
+    "terminal",
+    "cause"
+  ],
+  "properties": {
+    "process": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)*$"
+    },
+    "instance": {
+      "type": "string",
+      "minLength": 1
+    },
+    "state": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "previous": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "terminal": {
+      "type": "boolean"
+    },
+    "cause": {
+      "enum": [
+        "transition",
+        "overdue",
+        "timeout"
+      ]
+    },
+    "overdue": {
+      "type": "boolean"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "cause": {
+            "const": "overdue"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "overdue"
+        ],
+        "properties": {
+          "overdue": {
+            "const": true
+          },
+          "terminal": {
+            "const": false
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "overdue": {
+            "const": false
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cause": {
+            "const": "timeout"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "previous"
+        ],
+        "properties": {
+          "terminal": {
+            "const": true
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "terminal": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "overdue"
+          ],
+          "properties": {
+            "overdue": {
+              "const": true
+            }
+          }
+        }
+      }
+    }
+  ]
+}

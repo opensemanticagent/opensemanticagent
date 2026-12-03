@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opensemanticagent.org/schemas/claim.schema.json",
+  "title": "Open Semantic Agent Claim Data (SPEC 0.6 §6.13)",
+  "description": "The data of an envelope whose content_type is application/vnd.osa.claim+json",
+  "type": "object",
+  "required": [
+    "assertion",
+    "evidence",
+    "trust"
+  ],
+  "properties": {
+    "assertion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "valid_from": {
+      "type": "string",
+      "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$",
+      "description": "A year, a year and month, or a date"
+    },
+    "valid_to": {
+      "type": "string",
+      "pattern": "^\\d{4}(-\\d{2}(-\\d{2})?)?$",
+      "description": "A year, a year and month, or a date"
+    },
+    "variants": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "short": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "medium": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "long": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "trust": {
+      "$ref": "#/$defs/trust"
+    },
+    "approved_by": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9+.-]*:",
+      "description": "A subject URI (SPEC §3)"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9._-]*$"
+      },
+      "uniqueItems": true
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "trust": {
+            "not": {
+              "const": "self_asserted"
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "minItems": 1
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "trust": {
+      "enum": [
+        "issuer_verified",
+        "evidence_anchored",
+        "attested",
+        "self_asserted"
+      ],
+      "description": "Strongest first; only ever lowered after publishing"
+    },
+    "evidence_type": {
+      "enum": [
+        "issuer_credential",
+        "document_anchor",
+        "attestation"
+      ]
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "type",
+        "ref"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/evidence_type"
+        },
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "region": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hash": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+:.+$"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "document_anchor"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "quote",
+              "region",
+              "hash"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

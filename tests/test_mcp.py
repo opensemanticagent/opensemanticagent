@@ -131,6 +131,53 @@ class McpTest(unittest.TestCase):
                                                           "actions": [{"action": "a"}], "undo_result": "failed"})["valid"])
         self.assertTrue(tool("osa_search_spec", query="Stricter only")["structuredContent"]["matches"])
 
+    def test_v0_6_schema_cases(self):
+        fx = tool("osa_get_fixture", name="envelopes_v0_6")["structuredContent"]
+        self.assertGreaterEqual(len(fx["cases"]), 30)
+        for c in fx["cases"]:
+            r = tool("osa_validate", kind=c["schema"], document=c["document"])["structuredContent"]
+            self.assertEqual(r["valid"], c["valid"], (c["name"], r["errors"]))
+        for h in fx["handling"]:  # every envelope a handling case gives is valid
+            for k, v in h["given"].items():
+                if isinstance(v, dict) and "spec" in v:
+                    self.assertTrue(spec.validate("envelope", v)["valid"], (h["name"], k))
+
+    def test_v0_6_handling_follows_the_rules(self):
+        fx = tool("osa_get_fixture", name="envelopes_v0_6")["structuredContent"]
+        order = spec.schema("claim")["$defs"]["trust"]["enum"]  # strongest first
+        ids = {s["id"] for s in tool("osa_list_sections")["structuredContent"]["sections"]}
+        for h in fx["handling"]:
+            g, e = h["given"], h["expect"]
+            self.assertIn(h["section"], ids, h["name"])
+            if "handled_trust" in e:  # trust is only ever lowered
+                self.assertGreaterEqual(order.index(e["handled_trust"]), order.index(g["claim"]["data"]["trust"]), h["name"])
+                lowered = e["handled_trust"] != g["claim"]["data"]["trust"]
+                self.assertEqual(e["audit_outcome"], "lowered" if lowered else "kept", h["name"])
+            if e.get("outcome") == "not_evidenced":  # no claim is used and none is generated
+                self.assertEqual((e["used_claims"], e["generated_claims"]), ([], 0), h["name"])
+            if "requirements" in g and "tier2" in g:  # a must requirement never accepted on Tier 2 alone
+                req = next(r for r in g["requirements"]["data"]["requirements"] if r["id"] == g["requirement"])
+                if req["level"] == "must":
+                    self.assertNotEqual(e["outcome"], "accepted", h["name"])
+            if "facts_in_segment" in g:  # the expected result follows from the facts listed
+                allowed = set(g.get("facts_in_claim", [])) if g["segment"]["role"] == "claim" else set()
+                missing = [f for f in g["facts_in_segment"] if f not in allowed]
+                self.assertEqual(missing, e["unsupported_facts"], h["name"])
+                self.assertEqual(e["check"] == "passed", not missing, h["name"])
+                if e["check"] == "replaced":
+                    self.assertEqual(g["segment"]["role"], "claim", h["name"])  # only claim segments can be replaced
+
+    def test_v0_6_sections_and_schemas(self):
+        for sid, title in (("6.13", "Claims"), ("6.14", "Requirements"), ("6.15", "Assembly"), ("6.16", "Process state"),
+                           ("13", "Profiles")):
+            self.assertIn(title, tool("osa_get_section", section=sid)["structuredContent"]["title"])
+        for k in ("claim", "requirements", "assembly", "state"):
+            self.assertIn(k, tool("osa_get_schema", name=k)["structuredContent"]["$id"])
+        self.assertTrue(tool("osa_search_spec", query="MUST NOT generate a claim")["structuredContent"]["matches"])
+        old = {"spec": "osa/0.6", "id": "x", "source": "svc://a", "time": "2026-12-03T10:00:00Z", "data": {},
+               "osa": {"kind": "claim"}}
+        self.assertFalse(spec.validate("envelope", old)["valid"])  # osa.kind stays bus-only; claims are typed by content_type
+
     def test_stdio(self):
         out = io.StringIO()
         mcp.serve(io.StringIO('{"jsonrpc":"2.0","id":1,"method":"ping"}\nnot json\n'), out)

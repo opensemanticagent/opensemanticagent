@@ -34,8 +34,8 @@ TOOLS = [
     {"name": "osa_get_schema",
      "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
      "description": "Return an OSA JSON Schema: envelope, subscription (manifest), audit (record), stream (messages), "
-                    "metrics (data of a metrics envelope), alert (data of an alert envelope) or recommendation "
-                    "(data of a recommendation envelope).",
+                    "metrics, alert, recommendation, notification, claim, requirements, assembly or state "
+                    "(the data of an envelope with that content type).",
      "inputSchema": {"type": "object", "required": ["name"], "properties": {"name": _KINDS}}},
     {"name": "osa_validate",
      "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},

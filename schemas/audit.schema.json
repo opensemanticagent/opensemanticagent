@@ -8,7 +8,7 @@
     "decision_id": { "type": "string" },
     "envelope_id": { "type": "string" },
     "subscriber": { "type": "string" },
-    "action": { "enum": ["route", "transform", "dedupe", "digest", "repair", "redact", "drop", "fan_in", "duplicate", "relabel"] },
+    "action": { "enum": ["route", "transform", "dedupe", "digest", "repair", "redact", "drop", "fan_in", "duplicate", "relabel", "match", "verify", "confirm", "assemble", "state"] },
     "outcome": { "type": "string" },
     "tier": { "enum": [0, 1, 2] },
     "score": { "type": ["number", "null"] },
@@ -30,10 +30,45 @@
     "sensitivity_from": { "enum": ["none", "metadata", "content", "secret"], "description": "The publisher's label before a relabel (SPEC §3, §8)" },
     "sensitivity_to": { "enum": ["metadata", "content", "secret"], "description": "The level after a relabel" },
     "label_checks": { "type": "array", "items": { "type": "string" }, "description": "Label checks that fired, never the matched text" },
+    "requirement_id": { "type": "string", "description": "The requirement a match or confirm record is about (0.6, §6.14)" },
+    "claim_ids": { "type": "array", "items": { "type": "string" }, "description": "Claims considered or confirmed (0.6)" },
+    "trust_from": { "$ref": "https://opensemanticagent.org/schemas/claim.schema.json#/$defs/trust" },
+    "trust_to": { "$ref": "https://opensemanticagent.org/schemas/claim.schema.json#/$defs/trust" },
+    "below_min_trust": { "type": "boolean" },
+    "evidence_type_mismatch": { "type": "boolean" },
+    "confirmed_by": { "type": "string", "description": "Subject URI of the person who confirmed (0.6, §6.14)" },
+    "segments": {
+      "type": "array",
+      "description": "Assembly segments and their check results (0.6, §6.15)",
+      "items": {
+        "type": "object",
+        "required": ["id", "method", "check"],
+        "properties": {
+          "id": { "type": "string" },
+          "claim_ids": { "type": "array", "items": { "type": "string" } },
+          "requirement_ids": { "type": "array", "items": { "type": "string" } },
+          "method": { "enum": ["verbatim", "variant", "edited", "generated"] },
+          "check": { "enum": ["passed", "replaced", "dropped"] }
+        }
+      }
+    },
+    "fact_check": { "enum": ["passed", "replaced", "dropped"] },
     "time": { "type": "string", "format": "date-time" }
   },
   "allOf": [
     { "if": { "properties": { "action": { "const": "relabel" } } },
-      "then": { "required": ["sensitivity_from", "sensitivity_to", "label_checks"] } }
+      "then": { "required": ["sensitivity_from", "sensitivity_to", "label_checks"] } },
+    { "if": { "properties": { "action": { "const": "match" } }, "required": ["action"] },
+      "then": { "required": ["requirement_id", "claim_ids"],
+                "properties": { "outcome": { "enum": ["accepted", "rejected", "not_evidenced", "pending_confirmation"] } } } },
+    { "if": { "properties": { "action": { "const": "verify" } }, "required": ["action"] },
+      "then": { "required": ["trust_from", "trust_to"],
+                "properties": { "outcome": { "enum": ["kept", "lowered"] }, "tier": { "const": 0 } } } },
+    { "if": { "properties": { "action": { "const": "confirm" } }, "required": ["action"] },
+      "then": { "required": ["requirement_id", "claim_ids", "confirmed_by"],
+                "properties": { "outcome": { "enum": ["accepted", "rejected"] } } } },
+    { "if": { "properties": { "action": { "const": "assemble" } }, "required": ["action"] },
+      "then": { "required": ["segments", "fact_check"],
+                "properties": { "outcome": { "enum": ["passed", "replaced", "dropped"] } } } }
   ]
 }
