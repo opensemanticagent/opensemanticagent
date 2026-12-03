@@ -26,7 +26,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 REPO = "https://github.com/opensemanticagent/opensemanticagent"
 DOMAIN = "opensemanticagent.org"
-SPEC_VERSION = "0.6"
+SPEC_VERSION = "0.7"
 GENERATED = ["index.html", "spec", "schemas", "privacy", "favicon.svg", ".nojekyll", "CNAME"]
 
 LOGO = """<svg viewBox="0 0 56 56" width="{s}" height="{s}" role="img" aria-label="Open Semantic Agent logo">
