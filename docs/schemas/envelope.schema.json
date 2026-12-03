@@ -133,6 +133,14 @@
         "trust": {
           "$ref": "https://opensemanticagent.org/schemas/claim.schema.json#/$defs/trust",
           "description": "The trust level the bus handles a claim at after verification; never higher than data.trust (0.6, §6.13)"
+        },
+        "signature": {
+          "enum": [
+            "verified",
+            "unknown_key",
+            "failed"
+          ],
+          "description": "Result of the bus's signature check (0.8, §15.2)"
         }
       }
     },
@@ -180,6 +188,10 @@
           "minLength": 1
         }
       }
+    },
+    "signature": {
+      "$ref": "https://opensemanticagent.org/schemas/manifest.schema.json#/$defs/jws",
+      "description": "The publisher's signature over the envelope without signature and osa (0.8, §15.2)"
     }
   },
   "allOf": [

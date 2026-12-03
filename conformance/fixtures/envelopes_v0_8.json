@@ -1,0 +1,1079 @@
+{
+ "name": "envelopes_v0_8",
+ "spec": "osa/0.8",
+ "description": "OSA 0.8 draft: signatures (§15). Schema cases for signed envelopes, osa.signature, match.signed, signature and checkpoint audit records, chain fields and tombstones; handling cases with real Ed25519 signatures (test-only keys) for verification, tampering, unknown and revoked keys, signed-only subscriptions, required signatures, changed deliveries, and chains that verify or break.",
+ "test_keys": {
+  "note": "Made-up keys for fixtures only. Never use them for anything else.",
+  "keys": [
+   {
+    "subject": "svc://checkout",
+    "kid": "checkout-k1",
+    "public_jwk": {
+     "kty": "OKP",
+     "crv": "Ed25519",
+     "x": "RSm4ZDwdCWb1S7VdGpXlyBZ99EjccLyF0crmS5IkW2E"
+    },
+    "not_before": "2026-12-01T00:00:00Z"
+   },
+   {
+    "subject": "svc://bus-1",
+    "kid": "bus-1-k1",
+    "public_jwk": {
+     "kty": "OKP",
+     "crv": "Ed25519",
+     "x": "ZfACCZDtk0LChfuh-5YkGoMriFLKJkxnmzMwPgHwKMU"
+    },
+    "not_before": "2026-12-01T00:00:00Z"
+   }
+  ]
+ },
+ "cases": [
+  {
+   "name": "signed envelope",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.8",
+    "id": "v08-1",
+    "topic": "payments.events",
+    "source": "svc://checkout",
+    "subject": "svc://checkout/order/ord-5521",
+    "time": "2026-12-04T12:00:00Z",
+    "content_type": "application/json",
+    "data": {
+     "order": "ord-5521",
+     "amount": 42.5,
+     "currency": "EUR"
+    },
+    "labels": {
+     "pii": [
+      "card_last4"
+     ],
+     "sensitivity": "metadata"
+    },
+    "hints": {
+     "strict": false
+    },
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg"
+   },
+   "valid": true
+  },
+  {
+   "name": "signed envelope with the bus's check result",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.8",
+    "id": "v08-1",
+    "topic": "payments.events",
+    "source": "svc://checkout",
+    "subject": "svc://checkout/order/ord-5521",
+    "time": "2026-12-04T12:00:00Z",
+    "content_type": "application/json",
+    "data": {
+     "order": "ord-5521",
+     "amount": 42.5,
+     "currency": "EUR"
+    },
+    "labels": {
+     "pii": [
+      "card_last4"
+     ],
+     "sensitivity": "metadata"
+    },
+    "hints": {
+     "strict": false
+    },
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg",
+    "osa": {
+     "signature": "verified"
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "envelope with an attached (not detached) JWS",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.8",
+    "id": "v08-1",
+    "topic": "payments.events",
+    "source": "svc://checkout",
+    "subject": "svc://checkout/order/ord-5521",
+    "time": "2026-12-04T12:00:00Z",
+    "content_type": "application/json",
+    "data": {
+     "order": "ord-5521",
+     "amount": 42.5,
+     "currency": "EUR"
+    },
+    "labels": {
+     "pii": [
+      "card_last4"
+     ],
+     "sensitivity": "metadata"
+    },
+    "hints": {
+     "strict": false
+    },
+    "signature": "eyJhbGciOiJFZERTQSJ9.eyJ4IjoxfQ.c2ln"
+   },
+   "valid": false
+  },
+  {
+   "name": "unknown signature check result",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.8",
+    "id": "v08-1",
+    "topic": "payments.events",
+    "source": "svc://checkout",
+    "subject": "svc://checkout/order/ord-5521",
+    "time": "2026-12-04T12:00:00Z",
+    "content_type": "application/json",
+    "data": {
+     "order": "ord-5521",
+     "amount": 42.5,
+     "currency": "EUR"
+    },
+    "labels": {
+     "pii": [
+      "card_last4"
+     ],
+     "sensitivity": "metadata"
+    },
+    "hints": {
+     "strict": false
+    },
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg",
+    "osa": {
+     "signature": "ok"
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "subscription that takes only signed envelopes",
+   "schema": "subscription",
+   "document": {
+    "subscriber": "ledger",
+    "match": {
+     "topics": [
+      "payments.*"
+     ],
+     "signed": true
+    }
+   },
+   "valid": true
+  },
+  {
+   "name": "subscription with signed as a string",
+   "schema": "subscription",
+   "document": {
+    "subscriber": "ledger",
+    "match": {
+     "topics": [
+      "payments.*"
+     ],
+     "signed": "yes"
+    }
+   },
+   "valid": false
+  },
+  {
+   "name": "signature record, failed",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-s1",
+    "envelope_id": "v08-2",
+    "action": "signature",
+    "outcome": "failed",
+    "tier": 0,
+    "time": "2026-12-04T12:00:00Z"
+   },
+   "valid": true
+  },
+  {
+   "name": "signature record with an unknown outcome",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-s2",
+    "envelope_id": "v08-2",
+    "action": "signature",
+    "outcome": "ok",
+    "tier": 0,
+    "time": "2026-12-04T12:00:00Z"
+   },
+   "valid": false
+  },
+  {
+   "name": "first record of a chain",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-1",
+    "envelope_id": "v08-1",
+    "action": "route",
+    "outcome": "delivered",
+    "tier": 0,
+    "subscriber": "ledger",
+    "input_hash": "sha256:16e990e6835b696fa8bacda79bc6e4575629450da90b1155f524fd552173d7e2",
+    "time": "2026-12-04T12:00:00Z",
+    "chain": "bus-1/a",
+    "seq": 1
+   },
+   "valid": true
+  },
+  {
+   "name": "first record of a chain with prev_hash",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-1",
+    "envelope_id": "v08-1",
+    "action": "route",
+    "outcome": "delivered",
+    "tier": 0,
+    "subscriber": "ledger",
+    "input_hash": "sha256:16e990e6835b696fa8bacda79bc6e4575629450da90b1155f524fd552173d7e2",
+    "time": "2026-12-04T12:00:00Z",
+    "chain": "bus-1/a",
+    "seq": 1,
+    "prev_hash": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+   },
+   "valid": false
+  },
+  {
+   "name": "later record without prev_hash",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-2",
+    "envelope_id": "v08-2",
+    "action": "route",
+    "outcome": "delivered",
+    "tier": 0,
+    "subscriber": "ledger",
+    "input_hash": "sha256:e2dbb589ada0231e594253e593338b91a9f4740b95ea83e4142bfba5f19ce41c",
+    "time": "2026-12-04T12:00:00Z",
+    "chain": "bus-1/a",
+    "seq": 2
+   },
+   "valid": false
+  },
+  {
+   "name": "prev_hash that is not a sha256 hash",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-2",
+    "envelope_id": "v08-2",
+    "action": "route",
+    "outcome": "delivered",
+    "tier": 0,
+    "subscriber": "ledger",
+    "input_hash": "sha256:e2dbb589ada0231e594253e593338b91a9f4740b95ea83e4142bfba5f19ce41c",
+    "time": "2026-12-04T12:00:00Z",
+    "chain": "bus-1/a",
+    "seq": 2,
+    "prev_hash": "md5:abc"
+   },
+   "valid": false
+  },
+  {
+   "name": "signed checkpoint",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-cp1",
+    "envelope_id": "none",
+    "action": "checkpoint",
+    "outcome": "signed",
+    "tier": 0,
+    "time": "2026-12-04T12:00:00Z",
+    "chain": "bus-1/a",
+    "seq": 3,
+    "prev_hash": "sha256:4f991a9acaec686e18671c9e8a1673506cdc66771ef03ce5f66abb40966626ce",
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..mfWFNXcvVyBGRVTkxuWTzf3IQoQNLqKtLxk4XifAiNb1pxCoFlmBKXv3T7mBHRGUB-MklVLvccTsC6UfCn87CA"
+   },
+   "valid": true
+  },
+  {
+   "name": "checkpoint without a signature",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-cp1",
+    "envelope_id": "none",
+    "action": "checkpoint",
+    "outcome": "signed",
+    "tier": 0,
+    "time": "2026-12-04T12:00:00Z",
+    "chain": "bus-1/a",
+    "seq": 3,
+    "prev_hash": "sha256:4f991a9acaec686e18671c9e8a1673506cdc66771ef03ce5f66abb40966626ce"
+   },
+   "valid": false
+  },
+  {
+   "name": "tombstone of an erased record",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-2",
+    "chain": "bus-1/a",
+    "seq": 2,
+    "prev_hash": "sha256:191c53bbb580445839ce95c6081cf65cb5ceeb212acd3cda028d01b28dd9bf26",
+    "tombstone": true,
+    "record_hash": "sha256:4f991a9acaec686e18671c9e8a1673506cdc66771ef03ce5f66abb40966626ce"
+   },
+   "valid": true
+  },
+  {
+   "name": "tombstone that keeps the erased reason",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-2",
+    "chain": "bus-1/a",
+    "seq": 2,
+    "prev_hash": "sha256:191c53bbb580445839ce95c6081cf65cb5ceeb212acd3cda028d01b28dd9bf26",
+    "tombstone": true,
+    "record_hash": "sha256:4f991a9acaec686e18671c9e8a1673506cdc66771ef03ce5f66abb40966626ce",
+    "reason": "topic not subscribed"
+   },
+   "valid": false
+  },
+  {
+   "name": "ordinary record carrying record_hash",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v08-1",
+    "envelope_id": "v08-1",
+    "action": "route",
+    "outcome": "delivered",
+    "tier": 0,
+    "subscriber": "ledger",
+    "input_hash": "sha256:16e990e6835b696fa8bacda79bc6e4575629450da90b1155f524fd552173d7e2",
+    "time": "2026-12-04T12:00:00Z",
+    "chain": "bus-1/a",
+    "seq": 1,
+    "record_hash": "sha256:191c53bbb580445839ce95c6081cf65cb5ceeb212acd3cda028d01b28dd9bf26"
+   },
+   "valid": false
+  },
+  {
+   "name": "osa/0.8 envelope without a signature",
+   "schema": "envelope",
+   "document": {
+    "spec": "osa/0.8",
+    "id": "v08-1",
+    "topic": "payments.events",
+    "source": "svc://checkout",
+    "subject": "svc://checkout/order/ord-5521",
+    "time": "2026-12-04T12:00:00Z",
+    "content_type": "application/json",
+    "data": {
+     "order": "ord-5521",
+     "amount": 42.5,
+     "currency": "EUR"
+    },
+    "labels": {
+     "pii": [
+      "card_last4"
+     ],
+     "sensitivity": "metadata"
+    },
+    "hints": {
+     "strict": false
+    }
+   },
+   "valid": true
+  }
+ ],
+ "handling": [
+  {
+   "name": "a signed envelope verifies",
+   "section": "15.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.8",
+     "id": "v08-1",
+     "topic": "payments.events",
+     "source": "svc://checkout",
+     "subject": "svc://checkout/order/ord-5521",
+     "time": "2026-12-04T12:00:00Z",
+     "content_type": "application/json",
+     "data": {
+      "order": "ord-5521",
+      "amount": 42.5,
+      "currency": "EUR"
+     },
+     "labels": {
+      "pii": [
+       "card_last4"
+      ],
+      "sensitivity": "metadata"
+     },
+     "hints": {
+      "strict": false
+     },
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg"
+    },
+    "checked_at": "2026-12-04T12:00:00Z"
+   },
+   "expect": {
+    "osa_signature": "verified",
+    "routed": true,
+    "signature_valid": true
+   }
+  },
+  {
+   "name": "fields the bus adds under osa do not break the signature",
+   "section": "15.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.8",
+     "id": "v08-1",
+     "topic": "payments.events",
+     "source": "svc://checkout",
+     "subject": "svc://checkout/order/ord-5521",
+     "time": "2026-12-04T12:00:00Z",
+     "content_type": "application/json",
+     "data": {
+      "order": "ord-5521",
+      "amount": 42.5,
+      "currency": "EUR"
+     },
+     "labels": {
+      "pii": [
+       "card_last4"
+      ],
+      "sensitivity": "metadata"
+     },
+     "hints": {
+      "strict": false
+     },
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg",
+     "osa": {
+      "intent": "payment",
+      "sensitivity": "metadata"
+     }
+    },
+    "checked_at": "2026-12-04T12:00:00Z"
+   },
+   "expect": {
+    "osa_signature": "verified",
+    "routed": true,
+    "signature_valid": true
+   }
+  },
+  {
+   "name": "a label changed after signing fails",
+   "section": "15.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.8",
+     "id": "v08-1",
+     "topic": "payments.events",
+     "source": "svc://checkout",
+     "subject": "svc://checkout/order/ord-5521",
+     "time": "2026-12-04T12:00:00Z",
+     "content_type": "application/json",
+     "data": {
+      "order": "ord-5521",
+      "amount": 42.5,
+      "currency": "EUR"
+     },
+     "labels": {
+      "pii": [
+       "card_last4"
+      ],
+      "sensitivity": "content"
+     },
+     "hints": {
+      "strict": false
+     },
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg"
+    },
+    "checked_at": "2026-12-04T12:00:00Z"
+   },
+   "expect": {
+    "osa_signature": "failed",
+    "routed": false,
+    "dlq_class": "policy",
+    "repaired": false,
+    "audit_action": "signature",
+    "audit_outcome": "failed",
+    "signature_valid": false
+   }
+  },
+  {
+   "name": "data changed after signing fails",
+   "section": "15.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.8",
+     "id": "v08-1",
+     "topic": "payments.events",
+     "source": "svc://checkout",
+     "subject": "svc://checkout/order/ord-5521",
+     "time": "2026-12-04T12:00:00Z",
+     "content_type": "application/json",
+     "data": {
+      "order": "ord-5521",
+      "amount": 4250,
+      "currency": "EUR"
+     },
+     "labels": {
+      "pii": [
+       "card_last4"
+      ],
+      "sensitivity": "metadata"
+     },
+     "hints": {
+      "strict": false
+     },
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg"
+    },
+    "checked_at": "2026-12-04T12:00:00Z"
+   },
+   "expect": {
+    "osa_signature": "failed",
+    "routed": false,
+    "dlq_class": "policy",
+    "repaired": false,
+    "signature_valid": false
+   }
+  },
+  {
+   "name": "a key not registered for the source gives unknown_key",
+   "section": "15.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.8",
+     "id": "v08-3",
+     "topic": "payments.events",
+     "source": "svc://checkout",
+     "subject": "svc://checkout/order/ord-5521",
+     "time": "2026-12-04T12:00:00Z",
+     "content_type": "application/json",
+     "data": {
+      "order": "ord-5521",
+      "amount": 42.5,
+      "currency": "EUR"
+     },
+     "labels": {
+      "pii": [
+       "card_last4"
+      ],
+      "sensitivity": "metadata"
+     },
+     "hints": {
+      "strict": false
+     },
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWs5In0..Pj7sWimczhSe_-bbn2ZiXQdSoNEVsHfw2iGOP9UQ0pBvnpZLTUnAmwmdSjsQW6oP0KUAtaoDYJOqvAMk-XPrCw"
+    },
+    "checked_at": "2026-12-04T12:00:00Z"
+   },
+   "expect": {
+    "osa_signature": "unknown_key",
+    "handled_as": "unsigned"
+   }
+  },
+  {
+   "name": "a key checked after its revocation verifies nothing",
+   "section": "15.1",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.8",
+     "id": "v08-1",
+     "topic": "payments.events",
+     "source": "svc://checkout",
+     "subject": "svc://checkout/order/ord-5521",
+     "time": "2026-12-04T12:00:00Z",
+     "content_type": "application/json",
+     "data": {
+      "order": "ord-5521",
+      "amount": 42.5,
+      "currency": "EUR"
+     },
+     "labels": {
+      "pii": [
+       "card_last4"
+      ],
+      "sensitivity": "metadata"
+     },
+     "hints": {
+      "strict": false
+     },
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg"
+    },
+    "checked_at": "2026-12-05T00:00:00Z",
+    "revoked": {
+     "kid": "checkout-k1",
+     "revoked_at": "2026-12-04T18:00:00Z"
+    }
+   },
+   "expect": {
+    "osa_signature": "unknown_key",
+    "handled_as": "unsigned"
+   }
+  },
+  {
+   "name": "a signature does not carry over to another source",
+   "section": "15.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.8",
+     "id": "v08-1",
+     "topic": "payments.events",
+     "source": "svc://refunds",
+     "subject": "svc://checkout/order/ord-5521",
+     "time": "2026-12-04T12:00:00Z",
+     "content_type": "application/json",
+     "data": {
+      "order": "ord-5521",
+      "amount": 42.5,
+      "currency": "EUR"
+     },
+     "labels": {
+      "pii": [
+       "card_last4"
+      ],
+      "sensitivity": "metadata"
+     },
+     "hints": {
+      "strict": false
+     },
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg"
+    },
+    "checked_at": "2026-12-04T12:00:00Z"
+   },
+   "expect": {
+    "osa_signature": "unknown_key",
+    "handled_as": "unsigned"
+   }
+  },
+  {
+   "name": "a signed-only subscription skips envelopes that are not verified",
+   "section": "4",
+   "given": {
+    "subscription": {
+     "subscriber": "ledger",
+     "match": {
+      "topics": [
+       "payments.*"
+      ],
+      "signed": true
+     }
+    },
+    "osa_signature": [
+     "verified",
+     "unknown_key",
+     null
+    ]
+   },
+   "expect": {
+    "delivered": [
+     true,
+     false,
+     false
+    ]
+   }
+  },
+  {
+   "name": "a topic that requires signatures does not route unsigned envelopes",
+   "section": "15.2",
+   "given": {
+    "policy": {
+     "require_signature": [
+      "payments.*"
+     ]
+    },
+    "envelope": {
+     "spec": "osa/0.8",
+     "id": "v08-1",
+     "topic": "payments.events",
+     "source": "svc://checkout",
+     "subject": "svc://checkout/order/ord-5521",
+     "time": "2026-12-04T12:00:00Z",
+     "content_type": "application/json",
+     "data": {
+      "order": "ord-5521",
+      "amount": 42.5,
+      "currency": "EUR"
+     },
+     "labels": {
+      "pii": [
+       "card_last4"
+      ],
+      "sensitivity": "metadata"
+     },
+     "hints": {
+      "strict": false
+     }
+    }
+   },
+   "expect": {
+    "routed": false,
+    "dlq_class": "policy"
+   }
+  },
+  {
+   "name": "a redacted delivery drops the publisher's signature",
+   "section": "15.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.8",
+     "id": "v08-1",
+     "topic": "payments.events",
+     "source": "svc://checkout",
+     "subject": "svc://checkout/order/ord-5521",
+     "time": "2026-12-04T12:00:00Z",
+     "content_type": "application/json",
+     "data": {
+      "order": "ord-5521",
+      "amount": 42.5,
+      "currency": "EUR"
+     },
+     "labels": {
+      "pii": [
+       "card_last4"
+      ],
+      "sensitivity": "metadata"
+     },
+     "hints": {
+      "strict": false
+     },
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg"
+    },
+    "delivery_changed_by": "redaction"
+   },
+   "expect": {
+    "delivery_has_signature": false,
+    "delivery_osa_signature": "verified"
+   }
+  },
+  {
+   "name": "an unchanged delivery keeps the publisher's signature",
+   "section": "15.2",
+   "given": {
+    "envelope": {
+     "spec": "osa/0.8",
+     "id": "v08-1",
+     "topic": "payments.events",
+     "source": "svc://checkout",
+     "subject": "svc://checkout/order/ord-5521",
+     "time": "2026-12-04T12:00:00Z",
+     "content_type": "application/json",
+     "data": {
+      "order": "ord-5521",
+      "amount": 42.5,
+      "currency": "EUR"
+     },
+     "labels": {
+      "pii": [
+       "card_last4"
+      ],
+      "sensitivity": "metadata"
+     },
+     "hints": {
+      "strict": false
+     },
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImNoZWNrb3V0LWsxIn0..ibYA8gyfxjr0oBfp4DaZkMRp714boZZ-SUAo8zwqa0uHEgf4J_FVHrmirFc83far4m5vKPTpUGp6hmMekrRTAg"
+    },
+    "delivery_changed_by": null
+   },
+   "expect": {
+    "delivery_has_signature": true,
+    "delivery_osa_signature": "verified"
+   }
+  },
+  {
+   "name": "a chain with a signed checkpoint verifies",
+   "section": "15.3",
+   "given": {
+    "chain": [
+     {
+      "decision_id": "dc-v08-1",
+      "envelope_id": "v08-1",
+      "action": "route",
+      "outcome": "delivered",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:16e990e6835b696fa8bacda79bc6e4575629450da90b1155f524fd552173d7e2",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 1
+     },
+     {
+      "decision_id": "dc-v08-2",
+      "envelope_id": "v08-2",
+      "action": "drop",
+      "outcome": "dropped",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:e2dbb589ada0231e594253e593338b91a9f4740b95ea83e4142bfba5f19ce41c",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 2,
+      "prev_hash": "sha256:191c53bbb580445839ce95c6081cf65cb5ceeb212acd3cda028d01b28dd9bf26",
+      "reason": "topic not subscribed"
+     },
+     {
+      "decision_id": "dc-v08-cp1",
+      "envelope_id": "none",
+      "action": "checkpoint",
+      "outcome": "signed",
+      "tier": 0,
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 3,
+      "prev_hash": "sha256:4f991a9acaec686e18671c9e8a1673506cdc66771ef03ce5f66abb40966626ce",
+      "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..mfWFNXcvVyBGRVTkxuWTzf3IQoQNLqKtLxk4XifAiNb1pxCoFlmBKXv3T7mBHRGUB-MklVLvccTsC6UfCn87CA"
+     },
+     {
+      "decision_id": "dc-v08-4",
+      "envelope_id": "v08-4",
+      "action": "route",
+      "outcome": "delivered",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:3eaeb95de502cbb94520d77e6f62f9902dfac5b69d1b85883e309385974e9c33",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 4,
+      "prev_hash": "sha256:c7e4b7bbab8e3a5f4e589abaae1c4a45c87ff154d173ffa071dbc84da4a16495"
+     }
+    ]
+   },
+   "expect": {
+    "chain_valid": true,
+    "signed_through": 3
+   }
+  },
+  {
+   "name": "a chain with a tombstone still verifies",
+   "section": "15.3",
+   "given": {
+    "chain": [
+     {
+      "decision_id": "dc-v08-1",
+      "envelope_id": "v08-1",
+      "action": "route",
+      "outcome": "delivered",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:16e990e6835b696fa8bacda79bc6e4575629450da90b1155f524fd552173d7e2",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 1
+     },
+     {
+      "decision_id": "dc-v08-2",
+      "chain": "bus-1/a",
+      "seq": 2,
+      "prev_hash": "sha256:191c53bbb580445839ce95c6081cf65cb5ceeb212acd3cda028d01b28dd9bf26",
+      "tombstone": true,
+      "record_hash": "sha256:4f991a9acaec686e18671c9e8a1673506cdc66771ef03ce5f66abb40966626ce"
+     },
+     {
+      "decision_id": "dc-v08-cp1",
+      "envelope_id": "none",
+      "action": "checkpoint",
+      "outcome": "signed",
+      "tier": 0,
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 3,
+      "prev_hash": "sha256:4f991a9acaec686e18671c9e8a1673506cdc66771ef03ce5f66abb40966626ce",
+      "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..mfWFNXcvVyBGRVTkxuWTzf3IQoQNLqKtLxk4XifAiNb1pxCoFlmBKXv3T7mBHRGUB-MklVLvccTsC6UfCn87CA"
+     },
+     {
+      "decision_id": "dc-v08-4",
+      "envelope_id": "v08-4",
+      "action": "route",
+      "outcome": "delivered",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:3eaeb95de502cbb94520d77e6f62f9902dfac5b69d1b85883e309385974e9c33",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 4,
+      "prev_hash": "sha256:c7e4b7bbab8e3a5f4e589abaae1c4a45c87ff154d173ffa071dbc84da4a16495"
+     }
+    ]
+   },
+   "expect": {
+    "chain_valid": true,
+    "signed_through": 3
+   }
+  },
+  {
+   "name": "a record changed after chaining breaks the chain",
+   "section": "15.3",
+   "given": {
+    "chain": [
+     {
+      "decision_id": "dc-v08-1",
+      "envelope_id": "v08-1",
+      "action": "route",
+      "outcome": "delivered",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:16e990e6835b696fa8bacda79bc6e4575629450da90b1155f524fd552173d7e2",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 1
+     },
+     {
+      "decision_id": "dc-v08-2",
+      "envelope_id": "v08-2",
+      "action": "drop",
+      "outcome": "dropped",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:e2dbb589ada0231e594253e593338b91a9f4740b95ea83e4142bfba5f19ce41c",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 2,
+      "prev_hash": "sha256:191c53bbb580445839ce95c6081cf65cb5ceeb212acd3cda028d01b28dd9bf26",
+      "reason": "rerouted on request"
+     },
+     {
+      "decision_id": "dc-v08-cp1",
+      "envelope_id": "none",
+      "action": "checkpoint",
+      "outcome": "signed",
+      "tier": 0,
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 3,
+      "prev_hash": "sha256:4f991a9acaec686e18671c9e8a1673506cdc66771ef03ce5f66abb40966626ce",
+      "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..mfWFNXcvVyBGRVTkxuWTzf3IQoQNLqKtLxk4XifAiNb1pxCoFlmBKXv3T7mBHRGUB-MklVLvccTsC6UfCn87CA"
+     },
+     {
+      "decision_id": "dc-v08-4",
+      "envelope_id": "v08-4",
+      "action": "route",
+      "outcome": "delivered",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:3eaeb95de502cbb94520d77e6f62f9902dfac5b69d1b85883e309385974e9c33",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 4,
+      "prev_hash": "sha256:c7e4b7bbab8e3a5f4e589abaae1c4a45c87ff154d173ffa071dbc84da4a16495"
+     }
+    ]
+   },
+   "expect": {
+    "chain_valid": false,
+    "first_bad_seq": 3
+   }
+  },
+  {
+   "name": "removing a record leaves a gap",
+   "section": "15.3",
+   "given": {
+    "chain": [
+     {
+      "decision_id": "dc-v08-1",
+      "envelope_id": "v08-1",
+      "action": "route",
+      "outcome": "delivered",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:16e990e6835b696fa8bacda79bc6e4575629450da90b1155f524fd552173d7e2",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 1
+     },
+     {
+      "decision_id": "dc-v08-cp1",
+      "envelope_id": "none",
+      "action": "checkpoint",
+      "outcome": "signed",
+      "tier": 0,
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 3,
+      "prev_hash": "sha256:4f991a9acaec686e18671c9e8a1673506cdc66771ef03ce5f66abb40966626ce",
+      "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..mfWFNXcvVyBGRVTkxuWTzf3IQoQNLqKtLxk4XifAiNb1pxCoFlmBKXv3T7mBHRGUB-MklVLvccTsC6UfCn87CA"
+     },
+     {
+      "decision_id": "dc-v08-4",
+      "envelope_id": "v08-4",
+      "action": "route",
+      "outcome": "delivered",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:3eaeb95de502cbb94520d77e6f62f9902dfac5b69d1b85883e309385974e9c33",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 4,
+      "prev_hash": "sha256:c7e4b7bbab8e3a5f4e589abaae1c4a45c87ff154d173ffa071dbc84da4a16495"
+     }
+    ]
+   },
+   "expect": {
+    "chain_valid": false,
+    "first_bad_seq": 3
+   }
+  },
+  {
+   "name": "reordered records break the chain",
+   "section": "15.3",
+   "given": {
+    "chain": [
+     {
+      "decision_id": "dc-v08-2",
+      "envelope_id": "v08-2",
+      "action": "drop",
+      "outcome": "dropped",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:e2dbb589ada0231e594253e593338b91a9f4740b95ea83e4142bfba5f19ce41c",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 2,
+      "prev_hash": "sha256:191c53bbb580445839ce95c6081cf65cb5ceeb212acd3cda028d01b28dd9bf26",
+      "reason": "topic not subscribed"
+     },
+     {
+      "decision_id": "dc-v08-1",
+      "envelope_id": "v08-1",
+      "action": "route",
+      "outcome": "delivered",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:16e990e6835b696fa8bacda79bc6e4575629450da90b1155f524fd552173d7e2",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 1
+     },
+     {
+      "decision_id": "dc-v08-cp1",
+      "envelope_id": "none",
+      "action": "checkpoint",
+      "outcome": "signed",
+      "tier": 0,
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 3,
+      "prev_hash": "sha256:4f991a9acaec686e18671c9e8a1673506cdc66771ef03ce5f66abb40966626ce",
+      "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImJ1cy0xLWsxIn0..mfWFNXcvVyBGRVTkxuWTzf3IQoQNLqKtLxk4XifAiNb1pxCoFlmBKXv3T7mBHRGUB-MklVLvccTsC6UfCn87CA"
+     },
+     {
+      "decision_id": "dc-v08-4",
+      "envelope_id": "v08-4",
+      "action": "route",
+      "outcome": "delivered",
+      "tier": 0,
+      "subscriber": "ledger",
+      "input_hash": "sha256:3eaeb95de502cbb94520d77e6f62f9902dfac5b69d1b85883e309385974e9c33",
+      "time": "2026-12-04T12:00:00Z",
+      "chain": "bus-1/a",
+      "seq": 4,
+      "prev_hash": "sha256:c7e4b7bbab8e3a5f4e589abaae1c4a45c87ff154d173ffa071dbc84da4a16495"
+     }
+    ]
+   },
+   "expect": {
+    "chain_valid": false,
+    "first_bad_seq": 2
+   }
+  }
+ ]
+}

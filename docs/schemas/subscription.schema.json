@@ -60,6 +60,11 @@
             "any"
           ],
           "default": "all"
+        },
+        "signed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Deliver only envelopes whose osa.signature is verified (0.8, §4, §15.2)"
         }
       }
     },

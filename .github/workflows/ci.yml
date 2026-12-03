@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install "jsonschema>=4.20" build
+      - run: pip install "jsonschema>=4.20" build cryptography
       - run: python -m unittest discover -s tests
       - name: The built wheel serves the spec
         run: |

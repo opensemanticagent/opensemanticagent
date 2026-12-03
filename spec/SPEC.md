@@ -1,6 +1,6 @@
 # Open Semantic Agent (OSA) Specification
 
-**Version:** 0.7 (draft) · **Status:** RFC · **License:** Apache-2.0 · **Website:** https://opensemanticagent.org
+**Version:** 0.8 (draft) · **Status:** RFC · **License:** Apache-2.0 · **Website:** https://opensemanticagent.org
 
 The key words MUST, SHOULD and MAY are used as in RFC 2119.
 
@@ -40,6 +40,8 @@ An OSA bus does not replace durable storage or ordering. Those stay the transpor
 | **Placement** | Where a decision ran: on the publisher's device, on the bus, or on the subscriber's device (§14, 0.7) |
 | **Edge decision** | A decision made on a device rather than the bus, signed by that device (§14, 0.7) |
 | **Model manifest** | The bus's signed list of models allowed at the edge (§14.6, 0.7) |
+| **Signed envelope** | An envelope that carries its publisher's signature, checked by the bus against keys registered for its `source` (§15.2, 0.8) |
+| **Audit chain** | The audit log as a hash chain, signed so that a changed, removed or reordered record is detected (§15.3, 0.8) |
 
 ## 3. Envelope
 
@@ -95,6 +97,7 @@ Every message MUST be wrapped in an envelope. Schema: `schemas/envelope.schema.j
   | `application/vnd.osa.state+json` | `state.<process>` | §6.16 |
 
   They describe people or organisations, so they SHOULD carry `labels.sensitivity: "content"`, and evidence quotes SHOULD be listed in `labels.pii`. Under the rule above, a `content` envelope without `hints.strict` is handled as `strict`; a publisher that wants claims or requirements matched at Tier 1 or Tier 2 sets `hints.strict: false` explicitly.
+- **Signatures (0.8).** An envelope MAY carry `signature`: its publisher's signature over the envelope (§15.2). A bus that checks signatures records the result as `osa.signature` (`verified`, `unknown_key` or `failed`). A verified signature ties the envelope, labels included, to a key registered for its `source`. It does not make the labels true: they are still the publisher's claims, handled as above.
 
 ## 4. Subscription manifest
 
@@ -108,6 +111,7 @@ match:
   threshold: 0.78
   accept_above: 0.90                          # optional (0.2): Tier 1 auto-accept edge; 1.0 = never
   min_confidence: 0.7                         # optional (0.2): Tier 2 matches below this are not delivered
+  signed: true                                # optional (0.8): only envelopes with osa.signature "verified" (§15.2)
 contract:
   schema: schemas/fraud_event_v2.json         # schema mediation target
   language: en
@@ -145,6 +149,7 @@ Rules:
 - If both are declared, a message matches when it matches the topic **and** the intent, unless `match.mode: any` is set.
 - The bus MUST NOT deliver a payload that exceeds the subscriber's `clearance`.
 - `delivery.notify` (0.5) MUST NOT contain addresses, phone numbers, device tokens or push subscriptions. Recipients are `contact://` URIs that the implementation resolves (§9.4).
+- `match.signed: true` (0.8) is a Tier 0 filter: the bus MUST NOT deliver an envelope to that subscription unless its `osa.signature` is `verified` (§15.2).
 
 ## 5. Decision engine
 
@@ -487,6 +492,11 @@ StoreAdapter                                     # audit + history
   metrics(metric, subject, since, until, step) -> rollups   # OPTIONAL, 0.3 (§9.1 metrics_query)
   put_vector(ref, embedder, vector)                          # OPTIONAL, 0.6 (§3 embedding)
   get_vector(ref) -> { embedder, vector }                    # OPTIONAL, 0.6
+
+KeyStore                                         # OPTIONAL, 0.7 (§14.4) and 0.8 (§15.1)
+  register(subject, kid, public_jwk, method) -> ok
+  keys(subject, at_time) -> [{ kid, public_jwk, not_before, not_after, revoked_at }]
+  revoke(kid, at_time)
 ```
 
 The bus MUST select models through a **model policy** (by cost, latency or capability), never by hard-coding them.
@@ -527,6 +537,8 @@ Schema: `schemas/audit.schema.json`. One record per decision:
 - `edge_rights`: `device` and `outcome` `granted`, `suspended` or `restored`; `tier: 0`. A `granted` record carries `key_method` (§14.4). `envelope_id` names the envelope that triggered the change, or is `none`.
 - `model_status`: `model_hash` and `outcome` `active`, `deprecated` or `revoked`; `tier: 0`; `envelope_id` is `none`.
 
+**Signed and chained records (0.8).** An implementation that offers a signed audit log (§15.3) adds `chain`, `seq` and `prev_hash` to every record, and `signature` to signed records. An erased record is replaced by a tombstone that keeps its `record_hash`. Two more actions: `signature` (a signature check on an envelope, §15.2) and `checkpoint` (a signed record that covers every record before it, §15.3).
+
 **Replay guarantee:** given the same envelope, manifest, model version and prompt hash, a conformant implementation MUST be able to re-run the decision and report whether it reproduces. From 0.6 this covers `match` and `assemble`: the same claims, requirements and embedder MUST give the same outcomes, and an assembly with `generated` segments MUST reproduce its fact-check result and final text, though not the model's draft.
 
 ## 9. Agent interface
@@ -541,14 +553,16 @@ Agents often need to look back, not only subscribe forward: what happened in the
 - `history(topics, since, until, limit, subject)` returns stored envelopes whose topic matches any of the Tier 0 `topics` patterns (§5), newest first. `subject`, when given, matches the envelope's `subject` or a URI under it. Results MUST get the same clearance and redaction (§6.8) a delivery to the caller would get. Envelopes marked `secret` (§3) MUST NOT be returned. Alerts (§6.10) are read as `history(["alert.*"], ...)`, recommendations (§6.11) as `history(["recommendation.*"], ...)`.
 - `metrics_query(metric, subject, since, until, step, aggregation)` returns metrics over time as rollup envelopes (§6.9): `data.window` is `step`, and each sample carries `aggregation` (default `avg`). An implementation MAY answer from stored rollups after retention has removed the raw samples, and MUST then report the coarser `window` it actually used.
 
-Both tools only read. Any conformance level, including L0, MAY offer them. An L0 implementation that exposes MCP MAY offer only these two tools.
+- `audit_range(chain, from_seq, to_seq)` (0.8) returns the audit records of one chain (§15.3) between two sequence numbers, in order, with tombstones in place of erased records and the checkpoints that cover the range, so anyone can check the chain and its signatures.
+
+These tools only read. Any conformance level, including L0, MAY offer them. An L0 implementation that exposes MCP MAY offer only these tools.
 
 **Tool annotations (0.3)**
 MCP clients use tool annotations to decide what an agent may call without asking a person. Every §9.1 tool an implementation exposes MUST carry these `readOnlyHint` and `destructiveHint` values, and SHOULD carry the `idempotentHint` values:
 
 | Tools | `readOnlyHint` | `destructiveHint` | `idempotentHint` |
 |---|---|---|---|
-| `history`, `metrics_query`, `explain`, `dlq_list` | true | false | true |
+| `history`, `metrics_query`, `explain`, `dlq_list`, `audit_range` | true | false | true |
 | `brief`, `ask` | true | false | false (model output can vary) |
 | `consume` | false | false | false (it removes items from the queue) |
 | `publish` | false | false | true (idempotent by envelope `id`, §3) |
@@ -668,7 +682,7 @@ An implementation that offers `webpush` MUST follow this binding.
 | **L1 Semantic** | L0 + Tier 1, §6.1, §6.3, §9.1 |
 | **L2 Agentic** | L1 + Tier 2, §6.2, §6.4–6.7 |
 
-Metrics (§6.9), alerts (§6.10), recommendations (§6.11), notification records and delivery (§6.12, §9.4), claims, requirements, assembly and process state (§6.13–§6.16), edge placement (§14), stream resume (§9.3) and the read-only query tools (§9.1) are OPTIONAL at every level. An implementation that offers one MUST follow it as written. Tool annotations (§9.1) apply to every MCP tool an implementation exposes, at any level.
+Metrics (§6.9), alerts (§6.10), recommendations (§6.11), notification records and delivery (§6.12, §9.4), claims, requirements, assembly and process state (§6.13–§6.16), edge placement (§14), signed envelopes and the signed audit log (§15), stream resume (§9.3) and the read-only query tools (§9.1) are OPTIONAL at every level. An implementation that offers one MUST follow it as written. Tool annotations (§9.1) apply to every MCP tool an implementation exposes, at any level.
 
 **Edge library (`runtime: edge`, 0.6).** An implementation MAY conform at L1 as a library on one device, without a bus. It runs Tier 0 and Tier 1 locally under `model_policy.tier: max_tier_1`, makes no network calls while matching or assembling, passes the fixtures offline, and need not implement the §9.1 MCP server. `IMPLEMENTATIONS.md` lists it as `L1 (runtime: edge)`.
 
@@ -692,12 +706,22 @@ The conformance fixtures (`conformance/fixtures/`) publish fixed envelopes, mani
 - **Lying devices:** edge decisions are signed with keys that cannot leave the device, may only make handling stricter, and are re-decided always for `content` and `secret` and by sample otherwise; a device that disagrees too often loses edge rights (§14). Over-protection costs availability, so `strict` envelopes and `critical` alerts cannot be withheld at the edge.
 - **Model tampering and drift:** edge models are identified by content hash, loaded with Subresource Integrity from a signed manifest, listed only after reproducing golden outputs within tolerance, and revocable (§14.6).
 - **Stolen keys and stale devices:** keys are non-exportable; decisions naming a revoked model are rejected on reconnect (§14.6).
+- **Forged publishers:** without signatures, `source` is whatever the publisher wrote. Signed envelopes (§15.2) tie an envelope to a registered key; subscriptions that need that use `match.signed`. A failed signature is a sign of tampering, so the envelope is not delivered and never repaired.
+- **Tampered logs:** a chained, signed audit log (§15.3) shows any record changed, removed, inserted or reordered after signing. It cannot show records that were never written; `seq` makes gaps visible.
+- **Stolen signing keys:** keys are revoked with a time (§15.1); after that, envelopes signed with them are no longer `verified` and do not reach `match.signed` subscriptions. Audit records already in the chain keep the result they had.
+- **Erasure:** audit records hold hashes, not payloads (§8), and a record that must be erased is replaced by a tombstone with its hash (§15.3), so erasure does not break the chain.
 - **Unverifiable local decisions:** decisions over data that never leaves a device are signed and replayable, but the bus cannot check them; they are reported separately (§14.5, §14.9).
 - **Advice:** recommendations (§6.11) are proposals. Consumers never run an action or command without a person's confirmation, and agents that read recommendations treat them as data, not instructions.
 
 ## 12. Versioning
 
 `spec` in the envelope follows `osa/<major>.<minor>`. A minor version only adds features. A major version may break compatibility and requires a migration note.
+
+### Changes in 0.8
+All additive. Implementations MUST accept `osa/0.1` to `osa/0.8` envelopes.
+- §15: signatures. One format for every signature (JWS with a detached JCS payload; §15.1) and a key store per subject with rotation and revocation. Signed envelopes (§15.2) with `osa.signature` (`verified`, `unknown_key`, `failed`) and `signature` audit records; failed signatures go to the DLQ; transforms drop the publisher's signature. A signed audit log (§15.3): a hash chain per `chain` with `seq` and `prev_hash`, signed per record or by `checkpoint` records, and tombstones for erasure.
+- §3: `signature` on the envelope. §4: `match.signed`. §7: KeyStore. §8: `chain`, `seq`, `prev_hash`, `record_hash`, `tombstone`; actions `signature` and `checkpoint`. §9.1: read-only `audit_range`. §10, §11 additions.
+- §14.3 now refers to §15.1 for the signature format; the format is unchanged.
 
 ### Changes in 0.7
 All additive. Implementations MUST accept `osa/0.1` to `osa/0.7` envelopes.
@@ -789,7 +813,7 @@ Stricter is not always safer: withholding protects confidentiality and costs ava
 ### 14.3 Signed decisions
 
 - A device MUST sign every `edge_decision` record with a key it cannot export: for example a WebCrypto key created with `extractable: false`, or a key held by the platform's secure hardware.
-- **Format.** `signature` is a JWS (RFC 7515) in compact serialization with a detached payload (`<header>..<signature>`, RFC 7515 Appendix F). The protected header carries `alg` (`EdDSA` with Ed25519, or `ES256`) and `kid` (the registered key id). The payload is the record without its `signature` field, canonicalised with the JSON Canonicalization Scheme (RFC 8785).
+- **Format.** `signature` is a JWS in the format of §15.1 (compact serialization, detached JCS payload, `EdDSA` or `ES256`, `kid`). The payload is the record without its `signature` field.
 - The bus MUST reject an edge decision that is unsigned, whose signature does not verify, whose `kid` is not registered for its `device`, or that names a `model_hash` not `active` in the manifest (§14.6). Tier 1 and Tier 2 edge decisions MUST name their model. A rejected decision is decided again by the bus.
 
 ### 14.4 Device keys and edge rights
@@ -869,6 +893,44 @@ An implementation that offers edge placement SHOULD publish, per period:
 6. the share of edge decisions the bus could not re-decide (§14.5).
 
 It MAY publish them as metrics (§6.9) named `osa.edge.*`.
+
+## 15. Signatures (OPTIONAL, 0.8)
+
+Labels, claims and audit records are only as trustworthy as the party that wrote them, and before 0.8 nothing tied an envelope to its `source` or showed whether an audit log had been edited. This section adds publisher signatures and a tamper-evident audit log, with one signature format for everything OSA signs.
+
+### 15.1 Format and keys
+
+- **Format.** Every OSA signature is a JWS (RFC 7515) in compact serialization with a detached payload (`<header>..<signature>`, RFC 7515 Appendix F). The protected header carries `alg` (`EdDSA` with Ed25519, or `ES256`) and `kid`, and nothing that changes what is signed. The payload is the signed object, without the fields its section excludes, canonicalised with the JSON Canonicalization Scheme (RFC 8785).
+- **Keys.** Keys are registered per subject URI (`svc://…`, `agent://…`, `device://…`, §3) in a key store (§7). A key has a `kid` unique within the bus, a public key as a JWK, the registration method (§14.4), and a validity period: `not_before`, and `not_after` or `revoked_at` once set. Private keys SHOULD be ones their holder cannot export.
+- **Validity.** A signature verifies only when its `kid` is registered for the subject the object names (`source` for envelopes, the bus for audit records) and the key was valid at the time of checking. A key past its `not_after` or `revoked_at` verifies nothing: an envelope checked after that gets `unknown_key` (§15.2) and is handled as unsigned. `failed` is kept for a signature that does not match what it signs.
+- **Rotation.** A subject MAY hold several valid keys at once, so it can add a new key, move to it, and then retire the old one.
+- **Bus keys.** A bus publishes the public keys it signs manifests (§14.6) and audit records (§15.3) with, at a stable URL, with their validity periods.
+
+### 15.2 Signed envelopes
+
+- **What is signed.** The envelope without `signature` and without `osa`. The bus writes only under `osa` (§3), so its derived fields never break a publisher's signature. Everything the publisher wrote is covered, including `labels`, `hints`, `id` and `time`.
+- **Checking.** A bus that offers signed envelopes MUST check the signature of every signed envelope before routing it, and record the result as `osa.signature`:
+  - `verified`: the signature verifies against a key valid for `source`;
+  - `unknown_key`: the `kid` is not registered for `source`, or the key is not valid now. The envelope is handled as unsigned;
+  - `failed`: the key is valid for `source`, but the signature does not verify. The envelope was changed after signing, or was signed wrongly.
+
+  An unsigned envelope has no `osa.signature`.
+- **Failed signatures.** An envelope whose signature failed MUST NOT be routed or delivered. It goes to the DLQ (§6.5) classified `policy`, and MUST NOT be repaired, because any repair would change what was signed. The bus writes a `signature` audit record with `outcome: failed`. It SHOULD also write one for `unknown_key`, and MAY for `verified`.
+- **Required signatures.** An operator MAY require signatures for a topic or `source` pattern. There, an envelope whose `osa.signature` is not `verified` MUST NOT be routed, and goes to the DLQ as above. A subscription MAY require them for itself with `match.signed: true` (§4).
+- **Changed on the way.** Schema mediation (§6.2), redaction (§6.8), digests (§6.4) and repairs (§6.5) change what a subscriber receives. A bus MUST remove `signature` from any delivery it changed, and MAY keep `osa.signature`, which then reports the check made on arrival. A delivery the bus did not change keeps `signature`, so the subscriber can check it again.
+- **Duplicates.** `id` and `time` are signed, so a replayed signed envelope is the same envelope: idempotent publish (§3) drops it.
+
+### 15.3 Signed audit log
+
+An implementation that offers a signed audit log MUST write it as one or more hash chains.
+
+- **Chain fields.** Every record carries `chain` (the chain id, for example one per bus instance or partition), `seq` (1 for the first record in the chain, then increasing by one with no gaps) and `prev_hash` (the record hash of the record before; absent on `seq: 1`).
+- **Record hash.** The hash of a record is `sha256:` followed by the lower-case hex SHA-256 of its JCS form, `signature` included. A tombstone's record hash is its `record_hash`.
+- **Signing.** The bus signs either every record, or `checkpoint` records. A checkpoint is a record with `action: checkpoint`, `envelope_id: "none"`, `tier: 0` and `outcome: "signed"`. Its signature covers its `prev_hash`, and so every record before it. With checkpoints, the bus MUST write one at least every 1,000 records or every 60 seconds while records are being written, whichever comes first, so a record is never long without a signature. The signature payload is the record without `signature` (§15.1), by a bus key.
+- **Edge records.** An `edge_decision` (§14.3) keeps its device signature in `signature`. When the bus signs every record, it signs such a record by adding a checkpoint after it; it does not replace the device's signature.
+- **Tombstones.** A record that must be erased (for example because its `reason` turned out to hold personal data) is replaced by a tombstone: `decision_id`, `chain`, `seq`, `prev_hash` (as the erased record had it), `tombstone: true` and `record_hash`, the record hash of the record it replaces. The tombstone still links to the record before it, and the next record's `prev_hash` still matches its `record_hash`, so the chain still verifies. A tombstone says that a record was there and was erased, not what it said.
+- **Verifying.** A verifier checks, for each record in a range, that `seq` increases by one, that `prev_hash` equals the record hash of the record before, and that the signatures verify (every record, or each checkpoint). `audit_range` (§9.1) returns what this needs.
+- **Limits.** The chain shows that records were changed, removed, inserted or reordered after they were chained. It cannot show a decision that was never recorded, though gaps in `seq` show records that went missing. Chains from several bus instances are separate; the spec does not order records across chains.
 
 ---
 
