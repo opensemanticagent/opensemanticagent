@@ -1,7 +1,7 @@
 {
  "name": "envelopes_v0_7",
  "spec": "osa/0.7",
- "description": "OSA 0.7 draft: edge placement (§14). Schema cases for the model manifest and the edge_decision, edge_disagreement, edge_rights and model_status audit records; handling cases for signatures (a real Ed25519 JWS over JCS with a test-only key), direction rules, strict and critical envelopes, verification, edge rights, rollout, listing, revocation and capability levels.",
+ "description": "OSA 0.7 draft: edge placement (§14). Schema cases for the model manifest and the edge_decision, edge_disagreement, edge_rights and model_status audit records; handling cases for signatures (a real Ed25519 JWS over JCS with a test-only key), direction rules, strict and critical envelopes, verification, edge rights, rollout, listing, revocation and capability levels; signed verify records (§6.13), registration methods, sampling cover, several buses and the tolerance band.",
  "test_key": {
   "note": "Made-up key for fixtures only. Never use it for anything else.",
   "device": "device://browser/7c1e",
@@ -392,6 +392,70 @@
     "time": "2026-12-04T09:00:00Z"
    },
    "valid": true
+  },
+  {
+   "name": "edge rights granted with the registration method",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-13",
+    "envelope_id": "none",
+    "action": "edge_rights",
+    "outcome": "granted",
+    "tier": 0,
+    "device": "device://browser/7c1e",
+    "key_method": "webcrypto",
+    "time": "2026-12-04T09:00:00Z"
+   },
+   "valid": true
+  },
+  {
+   "name": "edge rights granted without the registration method",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-14",
+    "envelope_id": "none",
+    "action": "edge_rights",
+    "outcome": "granted",
+    "tier": 0,
+    "device": "device://browser/7c1e",
+    "time": "2026-12-04T09:00:00Z"
+   },
+   "valid": false
+  },
+  {
+   "name": "verify record signed by the party that held the document",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-15",
+    "envelope_id": "clm-7f2a",
+    "action": "verify",
+    "outcome": "kept",
+    "tier": 0,
+    "trust_from": "evidence_anchored",
+    "trust_to": "evidence_anchored",
+    "verifier": "device://browser/7c1e",
+    "reason": "hash sha256:9f2c4b1e recomputed; quote found in region",
+    "time": "2026-12-04T09:00:00Z",
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..XR8OEOQNZDA1Pu0gRD-pSmBluV0Nlkbo712IViGydx0sD9GFN28yjLNrYy18oym8QjouNV9xyfBDWFtT_8cNDA"
+   },
+   "valid": true
+  },
+  {
+   "name": "signed verify record that does not name its verifier",
+   "schema": "audit",
+   "document": {
+    "decision_id": "dc-v07-15",
+    "envelope_id": "clm-7f2a",
+    "action": "verify",
+    "outcome": "kept",
+    "tier": 0,
+    "trust_from": "evidence_anchored",
+    "trust_to": "evidence_anchored",
+    "reason": "hash sha256:9f2c4b1e recomputed; quote found in region",
+    "time": "2026-12-04T09:00:00Z",
+    "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..XR8OEOQNZDA1Pu0gRD-pSmBluV0Nlkbo712IViGydx0sD9GFN28yjLNrYy18oym8QjouNV9xyfBDWFtT_8cNDA"
+   },
+   "valid": false
   },
   {
    "name": "osa/0.7 envelope",
@@ -934,6 +998,197 @@
    "expect": {
     "redecided": false,
     "reported_as": "not re-decidable"
+   }
+  },
+  {
+   "name": "a signed verify record from a registered party keeps evidence_anchored",
+   "section": "6.13",
+   "given": {
+    "registered": [
+     {
+      "device": "device://browser/7c1e",
+      "kid": "dev-7c1e-k1",
+      "alg": "EdDSA",
+      "public_key_jwk": {
+       "kty": "OKP",
+       "crv": "Ed25519",
+       "x": "aqJP8_WuieFAFelMMeUXTpbLbRz3z0cVJALdUfLkvSg"
+      }
+     }
+    ],
+    "claim_trust": "evidence_anchored",
+    "document_available": false,
+    "record": {
+     "decision_id": "dc-v07-15",
+     "envelope_id": "clm-7f2a",
+     "action": "verify",
+     "outcome": "kept",
+     "tier": 0,
+     "trust_from": "evidence_anchored",
+     "trust_to": "evidence_anchored",
+     "verifier": "device://browser/7c1e",
+     "reason": "hash sha256:9f2c4b1e recomputed; quote found in region",
+     "time": "2026-12-04T09:00:00Z",
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..XR8OEOQNZDA1Pu0gRD-pSmBluV0Nlkbo712IViGydx0sD9GFN28yjLNrYy18oym8QjouNV9xyfBDWFtT_8cNDA"
+    }
+   },
+   "expect": {
+    "signature_valid": true,
+    "accepted": true,
+    "handled_trust": "evidence_anchored"
+   }
+  },
+  {
+   "name": "an unsigned verify record is not accepted",
+   "section": "6.13",
+   "given": {
+    "registered": [
+     {
+      "device": "device://browser/7c1e",
+      "kid": "dev-7c1e-k1",
+      "alg": "EdDSA",
+      "public_key_jwk": {
+       "kty": "OKP",
+       "crv": "Ed25519",
+       "x": "aqJP8_WuieFAFelMMeUXTpbLbRz3z0cVJALdUfLkvSg"
+      }
+     }
+    ],
+    "claim_trust": "evidence_anchored",
+    "document_available": false,
+    "record": {
+     "decision_id": "dc-v07-15",
+     "envelope_id": "clm-7f2a",
+     "action": "verify",
+     "outcome": "kept",
+     "tier": 0,
+     "trust_from": "evidence_anchored",
+     "trust_to": "evidence_anchored",
+     "verifier": "device://browser/7c1e",
+     "reason": "hash sha256:9f2c4b1e recomputed; quote found in region",
+     "time": "2026-12-04T09:00:00Z"
+    }
+   },
+   "expect": {
+    "accepted": false,
+    "handled_trust": "self_asserted"
+   }
+  },
+  {
+   "name": "a verify record signed by an unregistered key is not accepted",
+   "section": "6.13",
+   "given": {
+    "registered": [],
+    "claim_trust": "evidence_anchored",
+    "document_available": false,
+    "record": {
+     "decision_id": "dc-v07-15",
+     "envelope_id": "clm-7f2a",
+     "action": "verify",
+     "outcome": "kept",
+     "tier": 0,
+     "trust_from": "evidence_anchored",
+     "trust_to": "evidence_anchored",
+     "verifier": "device://browser/7c1e",
+     "reason": "hash sha256:9f2c4b1e recomputed; quote found in region",
+     "time": "2026-12-04T09:00:00Z",
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..XR8OEOQNZDA1Pu0gRD-pSmBluV0Nlkbo712IViGydx0sD9GFN28yjLNrYy18oym8QjouNV9xyfBDWFtT_8cNDA"
+    }
+   },
+   "expect": {
+    "accepted": false,
+    "handled_trust": "self_asserted"
+   }
+  },
+  {
+   "name": "a sampling rate of zero is not allowed",
+   "section": "14.5",
+   "given": {
+    "sample_rate": 0
+   },
+   "expect": {
+    "allowed": false
+   }
+  },
+  {
+   "name": "every device is sampled each period",
+   "section": "14.5",
+   "given": {
+    "sample_rate": 0.01,
+    "devices_with_edge_decisions": 3,
+    "decisions": {
+     "device://browser/7c1e": 900,
+     "device://browser/0001": 40,
+     "device://browser/0002": 3
+    }
+   },
+   "expect": {
+    "min_sampled_per_device": 1
+   }
+  },
+  {
+   "name": "a decision from a device registered at another bus is decided again",
+   "section": "14.6",
+   "given": {
+    "bus": "svc://bus-1",
+    "device_registered_at": "svc://bus-2",
+    "decision": {
+     "decision_id": "dc-v07-25",
+     "envelope_id": "v07-env-25",
+     "action": "edge_decision",
+     "outcome": "route",
+     "tier": 1,
+     "score": 0.88,
+     "placement": "publisher_edge",
+     "device": "device://browser/7c1e",
+     "model_hash": "sha256:4d1a7c0e9b2f",
+     "input_hash": "sha256:a1b2c3",
+     "time": "2026-12-04T09:00:00Z",
+     "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRldi03YzFlLWsxIn0..v-nMOYucrR7tOTjuBczSU2tmSwbEOIlRHH_DJ-DRLOQfxqcWAXuZIIXjoRiCv39Gu8WD8FqkwHv3CS2VUpUxDA"
+    }
+   },
+   "expect": {
+    "accepted": false,
+    "redecided_by": "broker"
+   }
+  },
+  {
+   "name": "edge Tier 1 band is widened by the model tolerance (score 0.771)",
+   "section": "14.6",
+   "given": {
+    "threshold": 0.72,
+    "delta": 0.05,
+    "tolerance": 0.002,
+    "score": 0.771
+   },
+   "expect": {
+    "decision": "escalate"
+   }
+  },
+  {
+   "name": "edge Tier 1 band is widened by the model tolerance (score 0.775)",
+   "section": "14.6",
+   "given": {
+    "threshold": 0.72,
+    "delta": 0.05,
+    "tolerance": 0.002,
+    "score": 0.775
+   },
+   "expect": {
+    "decision": "accept"
+   }
+  },
+  {
+   "name": "edge Tier 1 band is widened by the model tolerance (score 0.665)",
+   "section": "14.6",
+   "given": {
+    "threshold": 0.72,
+    "delta": 0.05,
+    "tolerance": 0.002,
+    "score": 0.665
+   },
+   "expect": {
+    "decision": "reject"
    }
   }
  ]

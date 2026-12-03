@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft proposal, for review (not yet normative; `spec/SPEC.md` is unchanged) |
+| Status | Adopted: Part A as spec 0.6, Part B as spec 0.7 (§14); open items resolved in Part G. `spec/SPEC.md` is binding |
 | Base | OSA 0.5 (draft), opensemanticagent.org |
 | Author | Mallikarjunayya Hiremath Sangamesh |
 | Date | 3 December 2026 |
@@ -600,15 +600,17 @@ All three produce the same assembly manifest and audit records.
 
 ---
 
-# Part G — Remaining open items
+# Part G — Open items (resolved)
 
-1. **Fact normalisation.** How far profiles may normalise facts in §6.15 rule 2 (for example "Kubernetes" vs "k8s", "5 years" vs "five years") before the check becomes too loose.
-2. **Sampling floor.** Whether 1% should be a MUST floor or left entirely to broker policy.
-3. **Device identity.** Which key-registration methods are normative (WebCrypto keys, passkeys, platform attestation) and which are informative.
-4. **Manifest signing key.** Who signs the model manifest in multi-broker deployments.
-5. **Golden-vector tolerance.** Whether tolerance is per model (as proposed) or a core default.
-6. **Trust order.** Whether `evidence_anchored` (a quote in a document the holder supplied, which may be forged) should rank above `attested` (a signed statement by a named third party), or the two should be ranked the other way, or made incomparable and left to profiles.
-7. **Who verifies document anchors.** Which parties may present a `verify` record for a document the bus never sees (A.3 rule 3), and whether 0.6 needs signed `verify` records before 0.7 defines signing.
+All seven were resolved in the spec (0.7 draft). The binding text is in `spec/SPEC.md`; this list says where.
+
+1. **Fact normalisation.** Normalisation is exactly the core rules (NFKC, case folding, white space, end punctuation, number words up to twenty, ISO and month-name dates) plus the profile's closed equivalence list. No stemming, edit distance, embeddings or models, and a class never joins different facts (`5 years` ≠ `5+ years`, `Java` ≠ `JavaScript`). SPEC §13.
+2. **Sampling floor.** No fixed floor: the rate MUST be above zero, SHOULD be at least 1%, and MUST cover every device that made edge decisions in the period. SPEC §14.5.
+3. **Device identity.** The key MUST be non-exportable; the method is recorded as `key_method` (`webcrypto`, `passkey`, `platform_attestation`, `operator`, `other`) on the `edge_rights` record that grants rights. Which methods to accept is bus policy. SPEC §14.4.
+4. **Manifest signing key.** Each bus signs its own manifest; devices use only the manifest of the bus they registered with; a bus verifies golden outputs itself before listing another bus's model; edge rights are per bus. SPEC §14.6.
+5. **Golden-vector tolerance.** Per model, defined as the largest absolute difference per output element, and it widens the edge ambiguity band (δ + `tolerance`). SPEC §14.6.
+6. **Trust order.** Kept: `issuer_verified` › `evidence_anchored` › `attested` › `self_asserted`. The order ranks what the verifier checked itself, not how hard evidence is to forge; requesters who value a third party's word use `evidence_types`, and profiles may weight levels. Changing the order would have changed the meaning of `min_trust` in published requirement sets. SPEC §6.13.
+7. **Who verifies document anchors.** A party that held the document, usually the holder's device. A presented `verify` record counts only when signed (§14.3 format) by a key the verifier has registered for that party, named in `verifier`. SPEC §6.13.
 
 ---
 

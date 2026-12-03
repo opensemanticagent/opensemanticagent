@@ -481,10 +481,10 @@ model_policy:
 <ul>
 <li><strong>Fields.</strong> <code>assertion</code> (the claim in plain words), <code>evidence</code> and <code>trust</code> are REQUIRED. <code>valid_from</code> and <code>valid_to</code> give the period the claim covers. <code>variants</code> MAY hold approved shorter or longer wordings (<code>short</code>, <code>medium</code>, <code>long</code>). <code>tags</code> MAY list skills or topics from a profile's vocabulary. <code>approved_by</code> names the person who approved the claim, as a subject URI. The <em>approved claim</em> is <code>assertion</code> with its <code>variants</code>, <code>valid_from</code>, <code>valid_to</code> and <code>tags</code>; <code>approved_by</code> approves all of them.</li>
 <li><strong>Evidence.</strong> Each item has a <code>type</code> and a <code>ref</code>: <code>issuer_credential</code> (a credential signed by its issuer, such as a W3C Verifiable Credential), <code>document_anchor</code> (a quoted region of a document the holder has; <code>quote</code>, <code>region</code> and <code>hash</code> REQUIRED) or <code>attestation</code> (a statement signed by a named person). <code>hash</code> is a content hash of the referenced item. <code>evidence</code> MAY be empty only when <code>trust</code> is <code>self_asserted</code>.</li>
-<li><strong>Trust levels.</strong> Strongest first: <code>issuer_verified</code>, <code>evidence_anchored</code>, <code>attested</code>, <code>self_asserted</code>.</li>
+<li><strong>Trust levels.</strong> Strongest first: <code>issuer_verified</code>, <code>evidence_anchored</code>, <code>attested</code>, <code>self_asserted</code>. The order ranks what the verifier checked itself: an issuer's signature over the claim; the document the claim quotes; a named person's signed word; nothing. It does not rank how hard the evidence is to forge. A requester that values a third party's word over a document SHOULD say so with <code>evidence_types</code> (§6.14), and a profile MAY weight the levels (§13); neither changes the order.</li>
 <li><strong>Trust is the publisher's claim, and only ever lowered.</strong> A bus or consumer MAY handle a claim at a lower trust level than its <code>trust</code> when evidence fails verification, and MUST NOT handle it at a higher one. A bus that lowers trust records the level it handles the claim at as <code>osa.trust</code> and writes a <code>verify</code> audit record (§8) with <code>trust_from</code> and <code>trust_to</code>. Downstream consumers MUST use the lower of <code>trust</code> and <code>osa.trust</code>.</li>
 <li><strong>Verification.</strong> For <code>issuer_credential</code>, a verifier MUST check the signature and the issuer, and that the credential covers the assertion. For <code>attestation</code>, it MUST check the signature against the attester's registered key. For <code>document_anchor</code>, it MUST recompute the content hash of the document and confirm that the quote occurs in the region. A check that fails lowers trust to the highest level the claim's other evidence supports, or to <code>self_asserted</code>.</li>
-<li><strong>Documents the verifier cannot see.</strong> Document anchors are verified where the document is. A verifier that cannot obtain the referenced document MUST NOT keep <code>evidence_anchored</code> on its own authority. It keeps it only when a <code>verify</code> record for the same <code>hash</code>, from a party that held the document, is presented; otherwise it lowers trust as above.</li>
+<li><strong>Documents the verifier cannot see.</strong> Document anchors are verified where the document is. A verifier that cannot obtain the referenced document MUST NOT keep <code>evidence_anchored</code> on its own authority. It keeps it only when a <code>verify</code> record for the same <code>hash</code> is presented that was made by a party that held the document and is signed as in §14.3 by a key the verifier has registered for that party (the record's <code>verifier</code> names it). An unsigned record, or one signed by a key the verifier has not registered, MUST NOT be accepted; the verifier then lowers trust as above. The party holding the document is usually the holder's own device (§6.13, Privacy), so this check proves the device saw a document with that hash containing that quote, not that the document is genuine (below).</li>
 <li><strong>What anchors prove.</strong> A hash check proves that the quote is in the document and that the document has not changed. It does not prove the document is genuine. Implementations MUST NOT describe <code>evidence_anchored</code> as proof that a document is authentic.</li>
 <li><strong>Approval.</strong> A claim without <code>approved_by</code> MUST NOT be used in matching (§6.14) or assembly (§6.15).</li>
 <li><strong>Privacy.</strong> Claims are about people. Implementations SHOULD keep a holder's claims on the holder's device and disclose only the claims a match uses.</li>
@@ -527,7 +527,7 @@ model_policy:
 <li><strong>Segments.</strong> Each has <code>id</code>, <code>text</code>, <code>role</code> (<code>claim</code> or <code>connective</code>) and <code>method</code>: <code>verbatim</code> (an approved wording as is), <code>variant</code> (one of the claim's <code>variants</code>), <code>edited</code> (an approved wording with words kept, deleted or reordered, and terms inserted from the requirement) or <code>generated</code> (free generation). A <code>claim</code> segment MUST list at least one claim in <code>claim_ids</code> and MAY list <code>requirement_ids</code>. A <code>connective</code> segment cites no claim.</li>
 <li><strong>Facts.</strong> A fact is any number, date, duration, organisation, product, person, place, credential or skill term.</li>
 <li><strong>Fact check.</strong> Before an assembly is published, the implementation MUST check every segment with deterministic rules that use no model:</li>
-<li>every fact in a <code>claim</code> segment occurs in the approved claims it cites, after the normalisation its profile defines (§13), or in the requirement text when the segment only repeats the requirement's word for a skill the claim already asserts;</li>
+<li>every fact in a <code>claim</code> segment occurs in the approved claims it cites, after normalisation (§13), or in the requirement text when the segment only repeats the requirement's word for a skill the claim already asserts;</li>
 <li>a <code>connective</code> segment contains no fact.</li>
 <li><strong>Fail closed.</strong> A segment that fails the check MUST be replaced by an approved wording of a claim it cites (its <code>assertion</code> or a variant), or dropped. <code>fact_check</code> records the result for the assembly: <code>passed</code> (every segment passed as written), <code>replaced</code> (at least one segment was replaced) or <code>dropped</code> (at least one was dropped).</li>
 <li><strong>Generation.</strong> <code>generated</code> segments are allowed only under these rules. Implementations SHOULD prefer <code>verbatim</code>, <code>variant</code> and <code>edited</code>, whose words come only from the claim and the requirement.</li>
@@ -588,14 +588,14 @@ StoreAdapter                                     # audit + history
 <p><strong>Relabel records (0.5).</strong> When a label check raises an envelope's sensitivity (§3), the audit record has <code>action: "relabel"</code>, <code>tier: 0</code>, <code>outcome</code> set to the level the bus now handles it at, <code>sensitivity_from</code> (the publisher's label, or <code>none</code>), <code>sensitivity_to</code> and <code>label_checks</code> (the checks that fired). Its <code>reason</code> MUST NOT quote the text that matched.</p>
 <p><strong>Claim, requirement and assembly records (0.6).</strong> <code>envelope_id</code> names the envelope the decision is about.
 - <code>match</code> (§6.14): one per requirement; <code>envelope_id</code> is the requirement set. It carries <code>requirement_id</code>, the <code>claim_ids</code> considered, <code>outcome</code> (<code>accepted</code>, <code>rejected</code>, <code>not_evidenced</code> or <code>pending_confirmation</code>), the tier and score, and the trust used (<code>trust_to</code>). It MAY carry <code>below_min_trust</code> and <code>evidence_type_mismatch</code>. A <code>not_evidenced</code> record has no accepted claim.
-- <code>verify</code> (§6.13): <code>envelope_id</code> is the claim; <code>trust_from</code>, <code>trust_to</code> (never higher than <code>trust_from</code>) and <code>tier: 0</code>. <code>outcome</code> is <code>kept</code> or <code>lowered</code>.
+- <code>verify</code> (§6.13): <code>envelope_id</code> is the claim; <code>trust_from</code>, <code>trust_to</code> (never higher than <code>trust_from</code>) and <code>tier: 0</code>. <code>outcome</code> is <code>kept</code> or <code>lowered</code>. A record meant to be presented to another verifier carries <code>verifier</code> (the subject URI of the party that held the document) and <code>signature</code> (§14.3).
 - <code>confirm</code> (§6.14): a person accepted a <code>pending_confirmation</code> match; <code>envelope_id</code> is the requirement set, with <code>requirement_id</code>, <code>claim_ids</code> and <code>confirmed_by</code> (a subject URI). <code>outcome</code> is <code>accepted</code> or <code>rejected</code>.
 - <code>assemble</code> (§6.15): <code>envelope_id</code> is the assembly; <code>segments</code> (each segment's <code>id</code>, <code>claim_ids</code>, <code>requirement_ids</code>, <code>method</code> and check result) and <code>fact_check</code>. <code>outcome</code> is the <code>fact_check</code> value.
 - <code>state</code> (§6.16): <code>envelope_id</code> is the state envelope; <code>outcome</code> is the new state.</p>
 <p><strong>Edge records (0.7).</strong> Every record MAY carry <code>placement</code>: <code>publisher_edge</code>, <code>broker</code> (the default) or <code>subscriber_edge</code> (§14.1).
 - <code>edge_decision</code>: a decision made on a device. It carries <code>placement</code> (not <code>broker</code>), <code>device</code> (the device's subject URI), <code>input_hash</code>, <code>outcome</code>, <code>tier</code>, <code>score</code> where the tier gives one, <code>model_hash</code> for Tier 1 and Tier 2, and <code>signature</code> (§14.3).
 - <code>edge_disagreement</code>: the bus re-decided an edge decision and got a different result. <code>envelope_id</code> as in the edge decision, <code>decision_id</code> of the bus's own decision, <code>device</code>, <code>placement</code> (where the edge decision ran), <code>edge_outcome</code>, <code>broker_outcome</code> and <code>sample</code> (true when the re-decision was a sample rather than required). <code>outcome</code> is <code>broker_outcome</code>.
-- <code>edge_rights</code>: <code>device</code> and <code>outcome</code> <code>granted</code>, <code>suspended</code> or <code>restored</code>; <code>tier: 0</code>. <code>envelope_id</code> names the envelope that triggered the change, or is <code>none</code>.
+- <code>edge_rights</code>: <code>device</code> and <code>outcome</code> <code>granted</code>, <code>suspended</code> or <code>restored</code>; <code>tier: 0</code>. A <code>granted</code> record carries <code>key_method</code> (§14.4). <code>envelope_id</code> names the envelope that triggered the change, or is <code>none</code>.
 - <code>model_status</code>: <code>model_hash</code> and <code>outcome</code> <code>active</code>, <code>deprecated</code> or <code>revoked</code>; <code>tier: 0</code>; <code>envelope_id</code> is <code>none</code>.</p>
 <p><strong>Replay guarantee:</strong> given the same envelope, manifest, model version and prompt hash, a conformant implementation MUST be able to re-run the decision and report whether it reproduces. From 0.6 this covers <code>match</code> and <code>assemble</code>: the same claims, requirements and embedder MUST give the same outcomes, and an assembly with <code>generated</code> segments MUST reproduce its fact-check result and final text, though not the model's draft.</p>
 <h2 id="9-agent-interface">9. Agent interface</h2>
@@ -834,6 +834,7 @@ Phones sleep and change networks, so at-most-once streams lose items that were h
 <p><code>spec</code> in the envelope follows <code>osa/&lt;major&gt;.&lt;minor&gt;</code>. A minor version only adds features. A major version may break compatibility and requires a migration note.</p>
 <h3 id="changes-in-07">Changes in 0.7</h3>
 <p>All additive. Implementations MUST accept <code>osa/0.1</code> to <code>osa/0.7</code> envelopes.
+- Open items from the 0.6/0.7 proposal, resolved: fact normalisation is the core rules plus a closed equivalence list (§13); the trust order is kept and explained (§6.13); presented <code>verify</code> records must be signed by a registered key (§6.13); the sampling rate must be above zero and cover every device (§14.5); registration methods are recorded as <code>key_method</code> (§14.4); each bus signs its own manifest and edge rights are per bus (§14.6); <code>tolerance</code> is per model and widens the edge ambiguity band (§14.6).
 - §14: edge placement. <code>placement</code> on every decision; stricter-only rules at the edge, and <code>strict</code> envelopes and <code>critical</code> alerts never withheld there; signed decisions (JWS with a detached JCS payload); device keys and edge rights; broker re-decision of every <code>content</code> and <code>secret</code> release and of a sample of the rest; a signed model manifest with golden outputs, staged rollout and revocation (<code>schemas/manifest.schema.json</code>); a replay reference path; capability levels; reporting.
 - §5: a vector with a valid signed edge decision counts as computed by the bus, below <code>content</code>.
 - §8: <code>edge_decision</code>, <code>edge_disagreement</code>, <code>edge_rights</code> and <code>model_status</code> records; <code>placement</code>, <code>device</code>, <code>model_hash</code>, <code>signature</code>, <code>sample</code>, <code>edge_outcome</code> and <code>broker_outcome</code>.
@@ -879,7 +880,10 @@ Each change came from running an implementation against a real Kafka broker and 
 - <strong>Contents.</strong> A profile is a published document with its name, its version, the core version it targets, its vocabulary (for example skill tags), JSON Schemas that further constrain the <code>data</code> of the core content types, the capabilities it requires, any process it declares (§6.16), its fact normalisation rules (§6.15), and its own conformance fixtures.
 - <strong>Limits.</strong> A profile MUST NOT redefine core fields, content types, trust levels, direction rules (labels only raised, trust only lowered) or audit semantics. It MAY add vocabulary, constraints and a trust weighting (§6.14).
 - <strong>Versions.</strong> Profiles version independently as <code>&lt;name&gt;/&lt;major&gt;.&lt;minor&gt;</code> and are named in the envelope's <code>profile</code> (§3).
-- <strong>Normalisation.</strong> Fact normalisation (for example <code>k8s</code> and <code>Kubernetes</code>, <code>5 years</code> and <code>five years</code>) SHOULD be a closed list of equivalences, so the fact check stays deterministic and reviewable.</p>
+- <strong>Normalisation.</strong> The fact check (§6.15) compares facts after normalisation, and normalisation MUST stay deterministic and reviewable. It is exactly:
+  - <em>core rules</em>, for every profile: Unicode NFKC, case folding, collapsing white space, and ignoring punctuation at the ends of a fact; number words up to twenty and the numerals they name (<code>five</code> and <code>5</code>); and dates written as ISO 8601 or as month names (<code>2022-08</code> and <code>August 2022</code>);
+  - the profile's <em>equivalence list</em>: a closed list of classes of terms that name the same fact (for example <code>Kubernetes</code> and <code>k8s</code>).</p>
+<p>Implementations MUST NOT normalise by stemming, edit distance, embeddings, a model or any other open-ended rule. An equivalence class MUST NOT join terms that state different facts: <code>5 years</code> and <code>five years</code> are one fact, <code>5 years</code> and <code>5+ years</code> are two, as are <code>Java</code> and <code>JavaScript</code>, and a degree and its subject.</p>
 <h2 id="14-edge-placement-optional-07">14. Edge placement (OPTIONAL, 0.7)</h2>
 <p>Most decisions the bus makes are cheap: topic matches, label checks, redaction, dedupe, a small embedding. They can run on the device that holds the data, before anything is sent or after it arrives, which cuts traffic, bus load and large-model calls. This section says how a decision may run on a device without the bus having to trust that device. No single device is trusted; the system is.</p>
 <h3 id="141-placement">14.1 Placement</h3>
@@ -924,13 +928,44 @@ Each change came from running an implementation against a real Kafka broker and 
 </ul>
 <h3 id="144-device-keys-and-edge-rights">14.4 Device keys and edge rights</h3>
 <ul>
-<li>A device registers its public key with the bus under its subject URI (<code>device://…</code>, §3) and receives a <code>kid</code>. How a device proves its identity at registration is a deployment choice; the bus SHOULD record which method it used.</li>
-<li>Edge rights are per device. The bus grants them after registration and a capability check (§14.8), suspends them when the device disagrees too often (§14.5), and restores them after a fresh check. Each change writes an <code>edge_rights</code> record (§8). A device without edge rights sends envelopes for the bus to decide, as before 0.7.</li>
+<li>A device registers its public key with the bus under its subject URI (<code>device://…</code>, §3) and receives a <code>kid</code>. The key MUST be one the device cannot export. How the device proves its identity at registration is a deployment choice; the bus MUST record the method in the <code>edge_rights</code> record that grants rights, as <code>key_method</code>:</li>
 </ul>
+<table>
+<thead>
+<tr>
+<th><code>key_method</code></th>
+<th>Registration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>webcrypto</code></td>
+<td>A WebCrypto key made with <code>extractable: false</code>, registered in a session where the person signed in</td>
+</tr>
+<tr>
+<td><code>passkey</code></td>
+<td>A WebAuthn credential; the bus keeps any attestation it received</td>
+</tr>
+<tr>
+<td><code>platform_attestation</code></td>
+<td>A key whose hardware binding the platform attests (for example Android Key Attestation or Apple App Attest)</td>
+</tr>
+<tr>
+<td><code>operator</code></td>
+<td>A key the operator provisioned on a managed device</td>
+</tr>
+<tr>
+<td><code>other</code></td>
+<td>Any other method; the bus SHOULD describe it in <code>reason</code></td>
+</tr>
+</tbody>
+</table>
+<p>Which methods a bus accepts, and for which capabilities, is bus policy. The methods differ in what they prove: only <code>platform_attestation</code> and <code>operator</code> show the key is held in hardware the device cannot read.
+- Edge rights are per device. The bus grants them after registration and a capability check (§14.8), suspends them when the device disagrees too often (§14.5), and restores them after a fresh check. Each change writes an <code>edge_rights</code> record (§8). A device without edge rights sends envelopes for the bus to decide, as before 0.7.</p>
 <h3 id="145-bus-verification">14.5 Bus verification</h3>
 <ul>
 <li><strong>Always.</strong> The bus MUST re-decide every edge decision that releases or routes an envelope labelled <code>content</code> or <code>secret</code>, or raised to either by a label check (§3).</li>
-<li><strong>By sample.</strong> The bus MUST re-decide a random sample of the other edge decisions it receives. The rate is bus policy, SHOULD be at least 1%, and MUST be recorded in the audit log whenever it changes.</li>
+<li><strong>By sample.</strong> The bus MUST re-decide a random sample of the other edge decisions it receives. The rate is bus policy: it MUST be above zero, SHOULD be at least 1%, and MUST be recorded in the audit log whenever it changes and reported (§14.9). The sample MUST include at least one decision from every device that made edge decisions in the period, so no device goes unchecked. A fixed floor is not set, because a rate that suits a small bus can be wasteful at large volumes, while a rate of zero turns verification off.</li>
 <li><strong>Disagreements.</strong> When a re-decision differs from the edge decision, the bus acts on its own result and writes an <code>edge_disagreement</code> record (§8). A device's disagreement rate is the share of its re-decided decisions that differed. When the rate is over a policy threshold, measured over at least a policy minimum number of re-decided decisions, the bus MUST suspend the device's edge rights.</li>
 <li><strong>What the bus never sees.</strong> Decisions over data that never reaches the bus (for example matching a claim library that stays on its holder's device, §6.13) cannot be re-decided by it. They are still signed and replayable (§14.7) by anyone the holder discloses them to, and they MUST be counted separately in reports (§14.9).</li>
 </ul>
@@ -992,7 +1027,9 @@ Each change came from running an implementation against a real Kafka broker and 
 </table>
 <ul>
 <li><strong>Listing.</strong> A model is listed <code>active</code> only after it reproduces its golden outputs within <code>tolerance</code> on every runtime in <code>runtimes</code>.</li>
-<li><strong>Signature.</strong> The manifest's <code>signature</code> is a JWS as in §14.3, over the manifest without its <code>signature</code> field, by a key the bus publishes.</li>
+<li><strong>Tolerance.</strong> <code>tolerance</code> is set per model, because numeric drift depends on the model and its format. It is the largest absolute difference allowed between any output element and its golden value. A Tier 1 edge decision made with the model MUST use an ambiguity band at least <code>tolerance</code> wider on each side (δ + <code>tolerance</code>, §5), so a score that drift could move across the threshold escalates instead of being decided at the edge.</li>
+<li><strong>Signature.</strong> The manifest's <code>signature</code> is a JWS as in §14.3, over the manifest without its <code>signature</code> field, by a key the bus publishes. <code>issuer</code> names the bus.</li>
+<li><strong>Several buses.</strong> Each bus signs the manifest it serves with its own key, and a device uses only the manifest of the bus it registered with. A bus MAY list models another bus lists (a <code>model_hash</code> names the same file everywhere), but it MUST verify their golden outputs itself before listing them <code>active</code>. Edge rights are per bus: a bus that receives an edge decision from a device registered elsewhere handles it as from an unregistered key (§14.3) and decides the envelope itself.</li>
 <li><strong>Staged rollout.</strong> A device is in a model's rollout when the first 8 bytes of SHA-256(<code>&lt;device subject URI&gt;</code> + <code>"
 "</code> + <code>&lt;model_hash&gt;</code>), read as an unsigned big-endian integer and divided by 2^64, are below <code>rollout</code>. The same devices stay in as the share grows. The bus SHOULD watch disagreement rates (§14.5) at each stage before widening.</li>
 <li><strong>Revocation.</strong> <code>status: revoked</code> is the kill switch. A device MUST stop using a revoked model at its next manifest fetch and move down a capability level (§14.8). The bus MUST reject decisions that name a revoked model, including decisions made offline and sent on reconnect, and decide those envelopes itself. Each status change writes a <code>model_status</code> record (§8).</li>
@@ -1001,7 +1038,7 @@ Each change came from running an implementation against a real Kafka broker and 
 <ul>
 <li>The reference path for replaying an edge decision is CPU inference with a pinned runtime version, on one thread, with no relaxed or fused floating-point operations (for example WebAssembly without relaxed SIMD). Golden outputs are made on it. Other paths, such as a GPU, MAY be used for speed.</li>
 <li>An edge decision record (§8) carries what replay needs: <code>input_hash</code>, <code>model_hash</code>, <code>tier</code>, <code>outcome</code>, <code>score</code> and <code>placement</code>, under its signature.</li>
-<li>Replay reruns the decision on the reference path and reports whether the outcome reproduces. A live result on another path that differs from the reference is reported as such, not hidden. The ambiguity band (§5), widened by the embedder's measured drift, keeps these cases rare.</li>
+<li>Replay reruns the decision on the reference path and reports whether the outcome reproduces. A live result on another path that differs from the reference is reported as such, not hidden. The ambiguity band (§5), widened by the model's <code>tolerance</code> (§14.6), keeps these cases rare.</li>
 </ul>
 <h3 id="148-capability-levels">14.8 Capability levels</h3>
 <p>When it loads, a device runs a capability check and takes one level:</p>

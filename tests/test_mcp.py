@@ -2,11 +2,34 @@ import base64
 import hashlib
 import io
 import json
+import re
+import string
+import unicodedata
 import unittest
 
 from jsonschema import Draft202012Validator
 
 from osa import mcp, spec
+
+
+_NUMBERS = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
+                                             "fourteen fifteen sixteen seventeen eighteen nineteen twenty".split())}
+_MONTHS = {w: f"{i:02d}" for i, w in enumerate("january february march april may june july august september october "
+                                               "november december".split(), 1)}
+
+
+def normalise(fact, equivalences=()):
+    """A reference for the §13 core rules plus a profile equivalence list."""
+    s = " ".join(unicodedata.normalize("NFKC", fact).casefold().split()).strip(string.punctuation + " ")
+    s = " ".join(_NUMBERS.get(w, w) for w in s.split())
+    m = re.fullmatch(r"([a-z]+) (\d{4})", s)
+    if m and m.group(1) in _MONTHS:
+        s = f"{m.group(2)}-{_MONTHS[m.group(1)]}"
+    for cls in equivalences:
+        forms = [normalise(t) for t in cls]
+        if s in forms:
+            return forms[0]
+    return s
 
 
 def rpc(method, params=None, mid=1):
@@ -161,9 +184,10 @@ class McpTest(unittest.TestCase):
                 req = next(r for r in g["requirements"]["data"]["requirements"] if r["id"] == g["requirement"])
                 if req["level"] == "must":
                     self.assertNotEqual(e["outcome"], "accepted", h["name"])
-            if "facts_in_segment" in g:  # the expected result follows from the facts listed
-                allowed = set(g.get("facts_in_claim", [])) if g["segment"]["role"] == "claim" else set()
-                missing = [f for f in g["facts_in_segment"] if f not in allowed]
+            if "facts_in_segment" in g:  # the expected result follows from the facts listed, after §13 normalisation
+                eq = g.get("equivalences", [])
+                allowed = {normalise(f, eq) for f in g.get("facts_in_claim", [])} if g["segment"]["role"] == "claim" else set()
+                missing = [f for f in g["facts_in_segment"] if normalise(f, eq) not in allowed]
                 self.assertEqual(missing, e["unsupported_facts"], h["name"])
                 self.assertEqual(e["check"] == "passed", not missing, h["name"])
                 if e["check"] == "replaced":
@@ -216,6 +240,24 @@ class McpTest(unittest.TestCase):
                     self.assertEqual(int.from_bytes(h8, "big") / 2**64 < g["rollout"], want, d)
             if "max_difference" in g:
                 self.assertEqual(e["listed"], all(v <= g["tolerance"] for v in g["max_difference"].values()))
+            if "sample_rate" in g:  # §14.5: above zero, and every device sampled
+                self.assertEqual(e.get("allowed", True), g["sample_rate"] > 0, h["name"])
+                if "decisions" in g:
+                    self.assertEqual(len(g["decisions"]), g["devices_with_edge_decisions"])
+                    self.assertGreaterEqual(e["min_sampled_per_device"], 1)
+            if "tolerance" in g and "score" in g:  # §14.6: the edge band is δ + tolerance on each side
+                band = g["delta"] + g["tolerance"]
+                want = ("accept" if g["score"] >= g["threshold"] + band else
+                        "reject" if g["score"] < g["threshold"] - band else "escalate")
+                self.assertEqual(e["decision"], want, h["name"])
+            if "device_registered_at" in g and g["device_registered_at"] != g["bus"]:  # edge rights are per bus
+                self.assertFalse(e["accepted"], h["name"])
+            if "record" in g and not g["registered"]:  # a presented verify record needs a registered key
+                self.assertFalse(e["accepted"], h["name"])
+            if "record" in g and "signature" not in g["record"]:
+                self.assertFalse(e["accepted"], h["name"])
+            if "record" in g and not e["accepted"]:
+                self.assertEqual(e["handled_trust"], "self_asserted", h["name"])
             if "signing_input" in g:  # the payload is the JCS form of the record without its signature
                 d = {k: v for k, v in g["decision"].items() if k != "signature"}
                 self.assertEqual(g["signing_input"], json.dumps(d, sort_keys=True, separators=(",", ":"), ensure_ascii=False))
@@ -241,7 +283,8 @@ class McpTest(unittest.TestCase):
                 return False
         for h in fx["handling"]:
             if "signature_valid" in h["expect"]:
-                self.assertEqual(verifies(h["given"]["decision"]), h["expect"]["signature_valid"], h["name"])
+                record = h["given"].get("decision") or h["given"]["record"]
+                self.assertEqual(verifies(record), h["expect"]["signature_valid"], h["name"])
 
     def test_v0_7_sections_and_schema(self):
         self.assertIn("Edge placement", tool("osa_get_section", section="14")["structuredContent"]["title"])
