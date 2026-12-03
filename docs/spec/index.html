@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Specification 0.5 · Open Semantic Agent</title><meta name="description" content="The Open Semantic Agent (OSA) specification, version 0.5 (draft)."><link rel="icon" href="../favicon.svg" type="image/svg+xml"><style>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Specification 0.6 · Open Semantic Agent</title><meta name="description" content="The Open Semantic Agent (OSA) specification, version 0.6 (draft)."><link rel="icon" href="../favicon.svg" type="image/svg+xml"><style>
 :root{--fg:#15233B;--muted:#56637A;--accent:#0E7C72;--accent2:#B0570A;--bg:#fff;--soft:#F4F6F9;--code:#F1F4F8;--line:#DCE2EB}
 @media (prefers-color-scheme:dark){:root{--fg:#E7ECF4;--muted:#9AA8BE;--accent:#4FC7B9;--accent2:#F0A35A;--bg:#0F1724;--soft:#172235;--code:#1B2840;--line:#2A3850}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
@@ -948,4 +948,4 @@ Each change came from running an implementation against a real Kafka broker and 
 <ul>
 <li><strong>Ids.</strong> Build <code>id</code> from stable inputs (trace id, span id and event index, or a hash of the record), so a re-export publishes the same id and idempotent publish (§3) drops the repeat.</li>
 <li><strong>Batching.</strong> Put the data points of one export into one metrics envelope per resource, not one envelope per point.</li>
-</ul></main><footer>Open Semantic Agent spec 0.5 (draft) · Apache-2.0 · <a href="https://github.com/opensemanticagent/opensemanticagent">Source</a></footer></body></html>
+</ul></main><footer>Open Semantic Agent spec 0.6 (draft) · Apache-2.0 · <a href="https://github.com/opensemanticagent/opensemanticagent">Source</a></footer></body></html>
