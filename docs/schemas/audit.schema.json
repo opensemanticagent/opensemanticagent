@@ -240,6 +240,20 @@
     "edge_outcome": {
       "type": "string"
     },
+    "key_method": {
+      "enum": [
+        "webcrypto",
+        "passkey",
+        "platform_attestation",
+        "operator",
+        "other"
+      ],
+      "description": "How the device's key was registered (0.7, §14.4)"
+    },
+    "verifier": {
+      "type": "string",
+      "description": "Subject URI of the party that held the document, on a presented verify record (0.7, §6.13)"
+    },
     "broker_outcome": {
       "type": "string"
     },
@@ -319,6 +333,14 @@
           "tier": {
             "const": 0
           }
+        },
+        "dependentRequired": {
+          "signature": [
+            "verifier"
+          ],
+          "verifier": [
+            "signature"
+          ]
         }
       }
     },
@@ -474,6 +496,18 @@
           "tier": {
             "const": 0
           }
+        },
+        "if": {
+          "properties": {
+            "outcome": {
+              "const": "granted"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "key_method"
+          ]
         }
       }
     },

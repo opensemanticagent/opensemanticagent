@@ -389,10 +389,10 @@ A claim states something about a person or organisation and says what backs it: 
 
 - **Fields.** `assertion` (the claim in plain words), `evidence` and `trust` are REQUIRED. `valid_from` and `valid_to` give the period the claim covers. `variants` MAY hold approved shorter or longer wordings (`short`, `medium`, `long`). `tags` MAY list skills or topics from a profile's vocabulary. `approved_by` names the person who approved the claim, as a subject URI. The *approved claim* is `assertion` with its `variants`, `valid_from`, `valid_to` and `tags`; `approved_by` approves all of them.
 - **Evidence.** Each item has a `type` and a `ref`: `issuer_credential` (a credential signed by its issuer, such as a W3C Verifiable Credential), `document_anchor` (a quoted region of a document the holder has; `quote`, `region` and `hash` REQUIRED) or `attestation` (a statement signed by a named person). `hash` is a content hash of the referenced item. `evidence` MAY be empty only when `trust` is `self_asserted`.
-- **Trust levels.** Strongest first: `issuer_verified`, `evidence_anchored`, `attested`, `self_asserted`.
+- **Trust levels.** Strongest first: `issuer_verified`, `evidence_anchored`, `attested`, `self_asserted`. The order ranks what the verifier checked itself: an issuer's signature over the claim; the document the claim quotes; a named person's signed word; nothing. It does not rank how hard the evidence is to forge. A requester that values a third party's word over a document SHOULD say so with `evidence_types` (§6.14), and a profile MAY weight the levels (§13); neither changes the order.
 - **Trust is the publisher's claim, and only ever lowered.** A bus or consumer MAY handle a claim at a lower trust level than its `trust` when evidence fails verification, and MUST NOT handle it at a higher one. A bus that lowers trust records the level it handles the claim at as `osa.trust` and writes a `verify` audit record (§8) with `trust_from` and `trust_to`. Downstream consumers MUST use the lower of `trust` and `osa.trust`.
 - **Verification.** For `issuer_credential`, a verifier MUST check the signature and the issuer, and that the credential covers the assertion. For `attestation`, it MUST check the signature against the attester's registered key. For `document_anchor`, it MUST recompute the content hash of the document and confirm that the quote occurs in the region. A check that fails lowers trust to the highest level the claim's other evidence supports, or to `self_asserted`.
-- **Documents the verifier cannot see.** Document anchors are verified where the document is. A verifier that cannot obtain the referenced document MUST NOT keep `evidence_anchored` on its own authority. It keeps it only when a `verify` record for the same `hash`, from a party that held the document, is presented; otherwise it lowers trust as above.
+- **Documents the verifier cannot see.** Document anchors are verified where the document is. A verifier that cannot obtain the referenced document MUST NOT keep `evidence_anchored` on its own authority. It keeps it only when a `verify` record for the same `hash` is presented that was made by a party that held the document and is signed as in §14.3 by a key the verifier has registered for that party (the record's `verifier` names it). An unsigned record, or one signed by a key the verifier has not registered, MUST NOT be accepted; the verifier then lowers trust as above. The party holding the document is usually the holder's own device (§6.13, Privacy), so this check proves the device saw a document with that hash containing that quote, not that the document is genuine (below).
 - **What anchors prove.** A hash check proves that the quote is in the document and that the document has not changed. It does not prove the document is genuine. Implementations MUST NOT describe `evidence_anchored` as proof that a document is authentic.
 - **Approval.** A claim without `approved_by` MUST NOT be used in matching (§6.14) or assembly (§6.15).
 - **Privacy.** Claims are about people. Implementations SHOULD keep a holder's claims on the holder's device and disclose only the claims a match uses.
@@ -441,7 +441,7 @@ An assembly is an output (a document, a message, a report) built only from appro
 - **Segments.** Each has `id`, `text`, `role` (`claim` or `connective`) and `method`: `verbatim` (an approved wording as is), `variant` (one of the claim's `variants`), `edited` (an approved wording with words kept, deleted or reordered, and terms inserted from the requirement) or `generated` (free generation). A `claim` segment MUST list at least one claim in `claim_ids` and MAY list `requirement_ids`. A `connective` segment cites no claim.
 - **Facts.** A fact is any number, date, duration, organisation, product, person, place, credential or skill term.
 - **Fact check.** Before an assembly is published, the implementation MUST check every segment with deterministic rules that use no model:
-  - every fact in a `claim` segment occurs in the approved claims it cites, after the normalisation its profile defines (§13), or in the requirement text when the segment only repeats the requirement's word for a skill the claim already asserts;
+  - every fact in a `claim` segment occurs in the approved claims it cites, after normalisation (§13), or in the requirement text when the segment only repeats the requirement's word for a skill the claim already asserts;
   - a `connective` segment contains no fact.
 - **Fail closed.** A segment that fails the check MUST be replaced by an approved wording of a claim it cites (its `assertion` or a variant), or dropped. `fact_check` records the result for the assembly: `passed` (every segment passed as written), `replaced` (at least one segment was replaced) or `dropped` (at least one was dropped).
 - **Generation.** `generated` segments are allowed only under these rules. Implementations SHOULD prefer `verbatim`, `variant` and `edited`, whose words come only from the claim and the requirement.
@@ -516,7 +516,7 @@ Schema: `schemas/audit.schema.json`. One record per decision:
 
 **Claim, requirement and assembly records (0.6).** `envelope_id` names the envelope the decision is about.
 - `match` (§6.14): one per requirement; `envelope_id` is the requirement set. It carries `requirement_id`, the `claim_ids` considered, `outcome` (`accepted`, `rejected`, `not_evidenced` or `pending_confirmation`), the tier and score, and the trust used (`trust_to`). It MAY carry `below_min_trust` and `evidence_type_mismatch`. A `not_evidenced` record has no accepted claim.
-- `verify` (§6.13): `envelope_id` is the claim; `trust_from`, `trust_to` (never higher than `trust_from`) and `tier: 0`. `outcome` is `kept` or `lowered`.
+- `verify` (§6.13): `envelope_id` is the claim; `trust_from`, `trust_to` (never higher than `trust_from`) and `tier: 0`. `outcome` is `kept` or `lowered`. A record meant to be presented to another verifier carries `verifier` (the subject URI of the party that held the document) and `signature` (§14.3).
 - `confirm` (§6.14): a person accepted a `pending_confirmation` match; `envelope_id` is the requirement set, with `requirement_id`, `claim_ids` and `confirmed_by` (a subject URI). `outcome` is `accepted` or `rejected`.
 - `assemble` (§6.15): `envelope_id` is the assembly; `segments` (each segment's `id`, `claim_ids`, `requirement_ids`, `method` and check result) and `fact_check`. `outcome` is the `fact_check` value.
 - `state` (§6.16): `envelope_id` is the state envelope; `outcome` is the new state.
@@ -524,7 +524,7 @@ Schema: `schemas/audit.schema.json`. One record per decision:
 **Edge records (0.7).** Every record MAY carry `placement`: `publisher_edge`, `broker` (the default) or `subscriber_edge` (§14.1).
 - `edge_decision`: a decision made on a device. It carries `placement` (not `broker`), `device` (the device's subject URI), `input_hash`, `outcome`, `tier`, `score` where the tier gives one, `model_hash` for Tier 1 and Tier 2, and `signature` (§14.3).
 - `edge_disagreement`: the bus re-decided an edge decision and got a different result. `envelope_id` as in the edge decision, `decision_id` of the bus's own decision, `device`, `placement` (where the edge decision ran), `edge_outcome`, `broker_outcome` and `sample` (true when the re-decision was a sample rather than required). `outcome` is `broker_outcome`.
-- `edge_rights`: `device` and `outcome` `granted`, `suspended` or `restored`; `tier: 0`. `envelope_id` names the envelope that triggered the change, or is `none`.
+- `edge_rights`: `device` and `outcome` `granted`, `suspended` or `restored`; `tier: 0`. A `granted` record carries `key_method` (§14.4). `envelope_id` names the envelope that triggered the change, or is `none`.
 - `model_status`: `model_hash` and `outcome` `active`, `deprecated` or `revoked`; `tier: 0`; `envelope_id` is `none`.
 
 **Replay guarantee:** given the same envelope, manifest, model version and prompt hash, a conformant implementation MUST be able to re-run the decision and report whether it reproduces. From 0.6 this covers `match` and `assemble`: the same claims, requirements and embedder MUST give the same outcomes, and an assembly with `generated` segments MUST reproduce its fact-check result and final text, though not the model's draft.
@@ -701,6 +701,7 @@ The conformance fixtures (`conformance/fixtures/`) publish fixed envelopes, mani
 
 ### Changes in 0.7
 All additive. Implementations MUST accept `osa/0.1` to `osa/0.7` envelopes.
+- Open items from the 0.6/0.7 proposal, resolved: fact normalisation is the core rules plus a closed equivalence list (§13); the trust order is kept and explained (§6.13); presented `verify` records must be signed by a registered key (§6.13); the sampling rate must be above zero and cover every device (§14.5); registration methods are recorded as `key_method` (§14.4); each bus signs its own manifest and edge rights are per bus (§14.6); `tolerance` is per model and widens the edge ambiguity band (§14.6).
 - §14: edge placement. `placement` on every decision; stricter-only rules at the edge, and `strict` envelopes and `critical` alerts never withheld there; signed decisions (JWS with a detached JCS payload); device keys and edge rights; broker re-decision of every `content` and `secret` release and of a sample of the rest; a signed model manifest with golden outputs, staged rollout and revocation (`schemas/manifest.schema.json`); a replay reference path; capability levels; reporting.
 - §5: a vector with a valid signed edge decision counts as computed by the bus, below `content`.
 - §8: `edge_decision`, `edge_disagreement`, `edge_rights` and `model_status` records; `placement`, `device`, `model_hash`, `signature`, `sample`, `edge_outcome` and `broker_outcome`.
@@ -753,7 +754,11 @@ A profile extends the core for one domain (hiring, documents, procurement) witho
 - **Contents.** A profile is a published document with its name, its version, the core version it targets, its vocabulary (for example skill tags), JSON Schemas that further constrain the `data` of the core content types, the capabilities it requires, any process it declares (§6.16), its fact normalisation rules (§6.15), and its own conformance fixtures.
 - **Limits.** A profile MUST NOT redefine core fields, content types, trust levels, direction rules (labels only raised, trust only lowered) or audit semantics. It MAY add vocabulary, constraints and a trust weighting (§6.14).
 - **Versions.** Profiles version independently as `<name>/<major>.<minor>` and are named in the envelope's `profile` (§3).
-- **Normalisation.** Fact normalisation (for example `k8s` and `Kubernetes`, `5 years` and `five years`) SHOULD be a closed list of equivalences, so the fact check stays deterministic and reviewable.
+- **Normalisation.** The fact check (§6.15) compares facts after normalisation, and normalisation MUST stay deterministic and reviewable. It is exactly:
+  - *core rules*, for every profile: Unicode NFKC, case folding, collapsing white space, and ignoring punctuation at the ends of a fact; number words up to twenty and the numerals they name (`five` and `5`); and dates written as ISO 8601 or as month names (`2022-08` and `August 2022`);
+  - the profile's *equivalence list*: a closed list of classes of terms that name the same fact (for example `Kubernetes` and `k8s`).
+
+  Implementations MUST NOT normalise by stemming, edit distance, embeddings, a model or any other open-ended rule. An equivalence class MUST NOT join terms that state different facts: `5 years` and `five years` are one fact, `5 years` and `5+ years` are two, as are `Java` and `JavaScript`, and a degree and its subject.
 
 ## 14. Edge placement (OPTIONAL, 0.7)
 
@@ -789,13 +794,23 @@ Stricter is not always safer: withholding protects confidentiality and costs ava
 
 ### 14.4 Device keys and edge rights
 
-- A device registers its public key with the bus under its subject URI (`device://…`, §3) and receives a `kid`. How a device proves its identity at registration is a deployment choice; the bus SHOULD record which method it used.
+- A device registers its public key with the bus under its subject URI (`device://…`, §3) and receives a `kid`. The key MUST be one the device cannot export. How the device proves its identity at registration is a deployment choice; the bus MUST record the method in the `edge_rights` record that grants rights, as `key_method`:
+
+  | `key_method` | Registration |
+  |---|---|
+  | `webcrypto` | A WebCrypto key made with `extractable: false`, registered in a session where the person signed in |
+  | `passkey` | A WebAuthn credential; the bus keeps any attestation it received |
+  | `platform_attestation` | A key whose hardware binding the platform attests (for example Android Key Attestation or Apple App Attest) |
+  | `operator` | A key the operator provisioned on a managed device |
+  | `other` | Any other method; the bus SHOULD describe it in `reason` |
+
+  Which methods a bus accepts, and for which capabilities, is bus policy. The methods differ in what they prove: only `platform_attestation` and `operator` show the key is held in hardware the device cannot read.
 - Edge rights are per device. The bus grants them after registration and a capability check (§14.8), suspends them when the device disagrees too often (§14.5), and restores them after a fresh check. Each change writes an `edge_rights` record (§8). A device without edge rights sends envelopes for the bus to decide, as before 0.7.
 
 ### 14.5 Bus verification
 
 - **Always.** The bus MUST re-decide every edge decision that releases or routes an envelope labelled `content` or `secret`, or raised to either by a label check (§3).
-- **By sample.** The bus MUST re-decide a random sample of the other edge decisions it receives. The rate is bus policy, SHOULD be at least 1%, and MUST be recorded in the audit log whenever it changes.
+- **By sample.** The bus MUST re-decide a random sample of the other edge decisions it receives. The rate is bus policy: it MUST be above zero, SHOULD be at least 1%, and MUST be recorded in the audit log whenever it changes and reported (§14.9). The sample MUST include at least one decision from every device that made edge decisions in the period, so no device goes unchecked. A fixed floor is not set, because a rate that suits a small bus can be wasteful at large volumes, while a rate of zero turns verification off.
 - **Disagreements.** When a re-decision differs from the edge decision, the bus acts on its own result and writes an `edge_disagreement` record (§8). A device's disagreement rate is the share of its re-decided decisions that differed. When the rate is over a policy threshold, measured over at least a policy minimum number of re-decided decisions, the bus MUST suspend the device's edge rights.
 - **What the bus never sees.** Decisions over data that never reaches the bus (for example matching a claim library that stays on its holder's device, §6.13) cannot be re-decided by it. They are still signed and replayable (§14.7) by anyone the holder discloses them to, and they MUST be counted separately in reports (§14.9).
 
@@ -818,7 +833,9 @@ The bus publishes a signed manifest of the models allowed at the edge, shaped as
 | `status` | `active`, `deprecated` or `revoked` |
 
 - **Listing.** A model is listed `active` only after it reproduces its golden outputs within `tolerance` on every runtime in `runtimes`.
-- **Signature.** The manifest's `signature` is a JWS as in §14.3, over the manifest without its `signature` field, by a key the bus publishes.
+- **Tolerance.** `tolerance` is set per model, because numeric drift depends on the model and its format. It is the largest absolute difference allowed between any output element and its golden value. A Tier 1 edge decision made with the model MUST use an ambiguity band at least `tolerance` wider on each side (δ + `tolerance`, §5), so a score that drift could move across the threshold escalates instead of being decided at the edge.
+- **Signature.** The manifest's `signature` is a JWS as in §14.3, over the manifest without its `signature` field, by a key the bus publishes. `issuer` names the bus.
+- **Several buses.** Each bus signs the manifest it serves with its own key, and a device uses only the manifest of the bus it registered with. A bus MAY list models another bus lists (a `model_hash` names the same file everywhere), but it MUST verify their golden outputs itself before listing them `active`. Edge rights are per bus: a bus that receives an edge decision from a device registered elsewhere handles it as from an unregistered key (§14.3) and decides the envelope itself.
 - **Staged rollout.** A device is in a model's rollout when the first 8 bytes of SHA-256(`<device subject URI>` + `"
 "` + `<model_hash>`), read as an unsigned big-endian integer and divided by 2^64, are below `rollout`. The same devices stay in as the share grows. The bus SHOULD watch disagreement rates (§14.5) at each stage before widening.
 - **Revocation.** `status: revoked` is the kill switch. A device MUST stop using a revoked model at its next manifest fetch and move down a capability level (§14.8). The bus MUST reject decisions that name a revoked model, including decisions made offline and sent on reconnect, and decide those envelopes itself. Each status change writes a `model_status` record (§8).
@@ -827,7 +844,7 @@ The bus publishes a signed manifest of the models allowed at the edge, shaped as
 
 - The reference path for replaying an edge decision is CPU inference with a pinned runtime version, on one thread, with no relaxed or fused floating-point operations (for example WebAssembly without relaxed SIMD). Golden outputs are made on it. Other paths, such as a GPU, MAY be used for speed.
 - An edge decision record (§8) carries what replay needs: `input_hash`, `model_hash`, `tier`, `outcome`, `score` and `placement`, under its signature.
-- Replay reruns the decision on the reference path and reports whether the outcome reproduces. A live result on another path that differs from the reference is reported as such, not hidden. The ambiguity band (§5), widened by the embedder's measured drift, keeps these cases rare.
+- Replay reruns the decision on the reference path and reports whether the outcome reproduces. A live result on another path that differs from the reference is reported as such, not hidden. The ambiguity band (§5), widened by the model's `tolerance` (§14.6), keeps these cases rare.
 
 ### 14.8 Capability levels
 

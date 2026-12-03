@@ -1,7 +1,7 @@
 {
  "name": "envelopes_v0_6",
  "spec": "osa/0.6",
- "description": "OSA 0.6 draft: schema cases for claims (§6.13), requirement sets (§6.14), assemblies (§6.15), process state (§6.16), profile and embedding fields (§3) and the match, verify, confirm and assemble audit records (§8); handling cases for trust that is only ever lowered, unverifiable anchors, not_evidenced, must requirements on Tier 2, embedder mismatch, supplied vectors, strict claims, the fact check and process timeouts.",
+ "description": "OSA 0.6 draft: schema cases for claims (§6.13), requirement sets (§6.14), assemblies (§6.15), process state (§6.16), profile and embedding fields (§3) and the match, verify, confirm and assemble audit records (§8); handling cases for trust that is only ever lowered, unverifiable anchors, not_evidenced, must requirements on Tier 2, embedder mismatch, supplied vectors, strict claims, the fact check, fact normalisation (§13) and process timeouts.",
  "cases": [
   {
    "name": "claim with document anchor, variants and tags",
@@ -2306,6 +2306,157 @@
     "terminal": true,
     "cause": "timeout",
     "audit_action": "state"
+   }
+  },
+  {
+   "name": "an equivalence from the profile list matches",
+   "section": "13",
+   "given": {
+    "facts_in_segment": [
+     "K8s"
+    ],
+    "facts_in_claim": [
+     "Kubernetes"
+    ],
+    "equivalences": [
+     [
+      "Kubernetes",
+      "k8s"
+     ]
+    ],
+    "segment": {
+     "role": "claim"
+    }
+   },
+   "expect": {
+    "check": "passed",
+    "unsupported_facts": []
+   }
+  },
+  {
+   "name": "a term without an equivalence in the list does not match",
+   "section": "13",
+   "given": {
+    "facts_in_segment": [
+     "Kubernetes"
+    ],
+    "facts_in_claim": [
+     "k8s"
+    ],
+    "equivalences": [],
+    "segment": {
+     "role": "claim"
+    }
+   },
+   "expect": {
+    "check": "replaced",
+    "unsupported_facts": [
+     "Kubernetes"
+    ]
+   }
+  },
+  {
+   "name": "number words match numerals",
+   "section": "13",
+   "given": {
+    "facts_in_segment": [
+     "five years"
+    ],
+    "facts_in_claim": [
+     "5 years"
+    ],
+    "equivalences": [],
+    "segment": {
+     "role": "claim"
+    }
+   },
+   "expect": {
+    "check": "passed",
+    "unsupported_facts": []
+   }
+  },
+  {
+   "name": "5+ years is not 5 years",
+   "section": "13",
+   "given": {
+    "facts_in_segment": [
+     "5+ years"
+    ],
+    "facts_in_claim": [
+     "5 years"
+    ],
+    "equivalences": [],
+    "segment": {
+     "role": "claim"
+    }
+   },
+   "expect": {
+    "check": "replaced",
+    "unsupported_facts": [
+     "5+ years"
+    ]
+   }
+  },
+  {
+   "name": "no fuzzy matching: JavaScript is not Java",
+   "section": "13",
+   "given": {
+    "facts_in_segment": [
+     "JavaScript"
+    ],
+    "facts_in_claim": [
+     "Java"
+    ],
+    "equivalences": [],
+    "segment": {
+     "role": "claim"
+    }
+   },
+   "expect": {
+    "check": "replaced",
+    "unsupported_facts": [
+     "JavaScript"
+    ]
+   }
+  },
+  {
+   "name": "a month name matches an ISO month",
+   "section": "13",
+   "given": {
+    "facts_in_segment": [
+     "August 2022"
+    ],
+    "facts_in_claim": [
+     "2022-08"
+    ],
+    "equivalences": [],
+    "segment": {
+     "role": "claim"
+    }
+   },
+   "expect": {
+    "check": "passed",
+    "unsupported_facts": []
+   }
+  },
+  {
+   "name": "case, width and end punctuation are ignored",
+   "section": "13",
+   "given": {
+    "facts_in_segment": [
+     "ＡＣＭＥ Pay."
+    ],
+    "facts_in_claim": [
+     "Acme Pay"
+    ],
+    "equivalences": [],
+    "segment": {
+     "role": "claim"
+    }
+   },
+   "expect": {
+    "check": "passed",
+    "unsupported_facts": []
    }
   }
  ]
