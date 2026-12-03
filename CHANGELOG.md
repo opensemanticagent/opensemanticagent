@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
-- **Spec 0.7 draft**: the seven open items from the 0.6/0.7 proposal are resolved. Fact normalisation is the core rules plus a closed profile equivalence list, with no stemming, fuzzy matching or models (§13). The trust order is kept and its meaning stated (§6.13). A presented `verify` record must be signed by a key the verifier has registered (`verifier`, `signature`; §6.13). The sampling rate must be above zero and cover every device each period (§14.5). Registration methods are recorded as `key_method` (§14.4). Each bus signs its own manifest, and edge rights are per bus (§14.6). `tolerance` is per model and widens the edge ambiguity band (§14.6). Schema `audit` updated; `envelopes_v0_6` and `envelopes_v0_7` gain cases; the tests carry a reference normaliser.
+## 0.7.1 (package), 2026-12-04
+The package serves spec 0.7 (draft) with the proposal's open items resolved.
+- **Spec 0.7 draft**: the seven open items from the 0.6/0.7 proposal are resolved. Fact normalisation is the core rules plus a closed profile equivalence list, with no stemming, fuzzy matching or models (§13). The trust order is kept and its meaning stated (§6.13). A presented `verify` record must be signed by a key the verifier has registered (`verifier`, `signature`; §6.13). The sampling rate must be above zero and cover every device each period (§14.5). Registration methods are recorded as `key_method` (§14.4). Each bus signs its own manifest, and edge rights are per bus (§14.6). `tolerance` is per model and widens the edge ambiguity band (§14.6). Schema `audit` updated; `envelopes_v0_6` and `envelopes_v0_7` gain cases; the tests carry a reference normaliser. Proposal: issue #23, pull request #29.
 
 ## 0.7.0 (package), 2026-12-04
 The package serves spec 0.7 (draft), which includes everything from 0.6.
