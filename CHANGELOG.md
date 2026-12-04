@@ -1,7 +1,7 @@
 # Changelog
 
-## Unreleased
-The package serves spec 0.9 (draft), which includes everything from 0.8.
+## 0.9.0 (package), 2026-12-04
+The package serves spec 0.9 (draft), which includes everything from 0.8. Pull request #35.
 - **Spec 0.9 draft**: everything left on the roadmap that the spec itself can settle.
   - *Clarified* rules that earlier drafts left open, so every implementation gives the same answer: Tier 0 patterns (§5: `*` matches any run of characters, dots included, `?` one character, nothing else is special); idempotent publish keyed by `source` and `id`, invalid envelopes not remembered, `payload_differs` on `duplicate` records (§3); `labels.pii` paths through objects and arrays and one format-preserving mask, `clearance` defaulting to `pii:none` (§6.8, §4); `input_hash` and which routing decisions get a `route` record (§8).
   - L2, deterministic parts: schema mediation calls no model when the data already fits and never transforms a strict envelope (§6.2); digest windows, strict and secret envelopes delivered on their own, the digest envelope (§6.4); DLQ entries and statuses, what is never repaired, one automatic attempt, repaired deliveries (§6.5); `transform`, `digest` and `repair` records.
