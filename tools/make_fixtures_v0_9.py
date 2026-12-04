@@ -204,13 +204,17 @@ case("a content envelope without hints.strict is strict, so not transformed", "6
       "model": {"transform": [{"order_id": "o-6", "amount": 1}]}},
      {"delivered": False, "transform_calls": 0, "dlq_class": "schema_mismatch", "repairable": False})
 
+# The data needs a model to repair: a deterministic fix (renaming a key, "12.50" to 12.5) is also a valid repair
+# (§6.5, tier 0), so a case that expects a model call must not be fixable without one.
 case("one automatic repair that fits is delivered as a repair", "6.5",
-     {"subscriptions": B, "envelope": env("q-1", data={"order_id": "o-7", "amount": "12.50", "email": "a@b.co"},
+     {"subscriptions": B, "envelope": env("q-1", data={"order_id": "o-7", "amount": "twelve fifty",
+                                                       "email": "a@b.co"},
                                           labels={"pii": ["email"]}, hints={"strict": False}),
-      "model": {"transform": [{"order_id": "o-7", "amount": "12.50"}], "repair": [{"order_id": "o-7", "amount": 12.5}]}},
+      "model": {"transform": [{"order_id": "o-7", "amount": "twelve fifty"}],
+                "repair": [{"order_id": "o-7", "amount": 12.5}]}},
      {"delivered": True, "delivered_data": {"order_id": "o-7", "amount": 12.5}, "osa_kind": "repair",
-      "repair_calls": 1, "repair_inputs": [{"order_id": "o-7", "amount": "12.50"}], "repair_outcomes": ["repaired"],
-      "dlq_status": "repaired"})
+      "repair_calls": 1, "repair_inputs": [{"order_id": "o-7", "amount": "twelve fifty"}],
+      "repair_outcomes": ["repaired"], "dlq_status": "repaired"})
 case("a repair that does not fit is not retried", "6.5",
      {"subscriptions": B, "envelope": env("q-2", data={"order_id": "o-8", "amount": "x"}, hints={"strict": False}),
       "model": {"transform": [{"order_id": "o-8"}], "repair": [{"order_id": "o-8"}, {"order_id": "o-8", "amount": 1}]}},

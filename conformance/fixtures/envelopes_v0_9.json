@@ -1814,7 +1814,7 @@
           "time": "2026-12-05T10:00:00Z",
           "data": {
             "order_id": "o-7",
-            "amount": "12.50",
+            "amount": "twelve fifty",
             "email": "a@b.co"
           },
           "topic": "orders.created",
@@ -1831,7 +1831,7 @@
           "transform": [
             {
               "order_id": "o-7",
-              "amount": "12.50"
+              "amount": "twelve fifty"
             }
           ],
           "repair": [
@@ -1853,7 +1853,7 @@
         "repair_inputs": [
           {
             "order_id": "o-7",
-            "amount": "12.50"
+            "amount": "twelve fifty"
           }
         ],
         "repair_outcomes": [
