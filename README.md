@@ -34,14 +34,27 @@ Tools, all read-only: `osa_list_sections`, `osa_get_section`, `osa_search_spec`,
 
 <!-- mcp-name: io.github.opensemanticagent/opensemanticagent -->
 
+## Test an implementation
+
+The package also has a conformance runner and a small reference bus. The runner starts your implementation through an adapter (one JSON request per line on stdin, one response per line on stdout; see [`conformance/PROTOCOL.md`](conformance/PROTOCOL.md)), runs every fixture that applies, and reports what passes for the level you claim:
+
+```bash
+pip install "open-semantic-agent[signatures]"
+osa-conformance                                  # the reference bus
+osa-conformance --impl "node my-bus/adapter.js"  # yours
+```
+
+The reference bus (`osa/bus.py`) is an in-memory L0 bus written to be read next to the spec: Tier 0 routing, redaction, idempotent publish, label checks, signed envelopes and a signed, hash-chained audit log. It has no Tier 1 or Tier 2 and no transport, so it is a reference, not a broker.
+
 ## What's here
 
 | Path | What it is |
 |---|---|
-| `spec/SPEC.md` | The specification (0.4, draft) |
+| `spec/SPEC.md` | The specification (0.8, draft) |
 | `schemas/` | JSON Schemas for the envelope, subscription manifest, audit record and stream messages. Each `$id` resolves on the website. |
-| `conformance/fixtures/` | Routing test vectors that implementations run against |
-| `osa/`, `tests/` | The MCP server and its tests. The package bundles the spec, schemas and fixtures. |
+| `conformance/fixtures/` | Test vectors that implementations run against: schema, handling and routing cases |
+| `conformance/PROTOCOL.md` | How the conformance runner talks to an implementation |
+| `osa/`, `tests/` | The MCP server, the conformance runner, the reference bus and their tests. The package bundles the spec, schemas and fixtures. |
 | `tools/build_site.py`, `docs/` | The website. `pip install markdown && python3 tools/build_site.py` rebuilds `docs/`, which GitHub Pages serves. |
 
 ## Implementations

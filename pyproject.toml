@@ -20,6 +20,9 @@ classifiers = [
   "Topic :: System :: Networking",
 ]
 
+[project.optional-dependencies]
+signatures = ["cryptography>=42"]
+
 [project.urls]
 Homepage = "https://opensemanticagent.org/"
 Specification = "https://opensemanticagent.org/spec/"
@@ -28,6 +31,7 @@ Issues = "https://github.com/opensemanticagent/opensemanticagent/issues"
 
 [project.scripts]
 open-semantic-agent = "osa.mcp:main"
+osa-conformance = "osa.conformance:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["osa"]
