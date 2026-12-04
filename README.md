@@ -52,7 +52,7 @@ The reference implementation of OSA is Cortex Bus (Python, L2; see [`IMPLEMENTAT
 
 | Path | What it is |
 |---|---|
-| `spec/SPEC.md` | The specification (0.9, draft; the 1.0 candidate, feature-frozen) |
+| `spec/SPEC.md` | The specification (1.0, stable) |
 | `schemas/` | JSON Schemas for the envelope, subscription manifest, audit record and stream messages. Each `$id` resolves on the website. |
 | `conformance/fixtures/` | Test vectors that implementations run against: schema, handling and routing cases |
 | `conformance/PROTOCOL.md` | How the conformance runner talks to an implementation |

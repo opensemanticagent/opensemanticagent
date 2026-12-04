@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0 (package), 2026-12-04
+The package serves spec 1.0 (stable).
+- **Spec 1.0**: 0.9 declared stable, with no new rules. SPEC §12 says what stays stable within 1.x: documents valid under 1.0 stay valid with the same meaning, nothing is removed or redefined (deprecations last until 2.0), fixtures change only when they contradict the text, and levels keep their meaning. Implementations accept `osa/0.1` to `osa/1.0` envelopes.
+- The 0.9 fixtures are the 1.0 fixtures; an implementation that passes a level under 0.9 passes it under 1.0.
+- 1.0 does not wait for more implementations or for neutral governance; both remain on the roadmap.
+
 ## 0.9.1 (package), 2026-12-04
 The package serves spec 0.9 (draft), unchanged.
 - **Fixtures**: the `envelopes_v0_9` repair case `q-1` gave data a deterministic coercion could already fix (`"12.50"`), so a bus that repairs without a model failed it although §6.5 allows that. The case now uses `"twelve fifty"`, which only a model can repair.

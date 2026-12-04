@@ -2,7 +2,6 @@
 
 Implementations of the Open Semantic Agent spec. Add yours with a pull request: name, language, the conformance level it claims (SPEC §10: L0 Classic, L1 Semantic, L2 Agentic, or L1 (runtime: edge) for an on-device library), and a link. List the transport bindings you follow (Appendix C), if any. Include your conformance report: `osa-conformance --impl "<your adapter>" --json report.json` (see `conformance/PROTOCOL.md`).
 
-**Independent, for the 1.0 criteria (`ROADMAP.md`):** a separate codebase, not the reference implementation and not derived from the code in `osa/`, used in its own product or deployment, and listed with a passing `osa-conformance` report against the current fixtures. One of the three may come from the spec's maintainers if it meets all of that; the others must be written and maintained by other people. Mark it *independent* in the Level column; maintainers check the claim when they merge the listing.
 
 | Name | Language | Level | Link |
 |---|---|---|---|
