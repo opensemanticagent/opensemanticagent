@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.8.1 (package), 2026-12-04
+The package serves spec 0.8 (draft), unchanged, and adds a conformance runner and a reference bus. Pull request #33.
 - **Conformance runner** `osa-conformance`: starts an implementation's adapter (one JSON request per line on stdio, protocol `osa-conformance/1`, `conformance/PROTOCOL.md`), runs the schema, handling and routing fixtures that apply to the spec version, level and features it declares, and reports pass, fail and skip per feature, with precision and recall for semantic routing. Exit status 0 when the claimed level passes.
 - **Reference bus** `osa.bus`: an in-memory L0 bus (envelopes, Tier 0, redaction and clearance, audit records) with idempotent publish, sensitivity handling, label checks, signed envelopes and a signed, hash-chained audit log with checkpoints and tombstones. `osa.adapter` connects it to the runner; it passes L0 with every optional feature it declares. No Tier 1 or Tier 2: a subscription that needs an intent is recorded as undecided.
 - `osa.signing`: JCS (RFC 8785, ECMAScript number form), detached JWS with `EdDSA` and `ES256`, record hashes and a KeyStore. New optional extra `open-semantic-agent[signatures]` installs `cryptography`.
