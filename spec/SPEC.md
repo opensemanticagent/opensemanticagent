@@ -1,6 +1,6 @@
 # Open Semantic Agent (OSA) Specification
 
-**Version:** 0.8 (draft) · **Status:** RFC · **License:** Apache-2.0 · **Website:** https://opensemanticagent.org
+**Version:** 0.9 (draft) · **Status:** RFC · **License:** Apache-2.0 · **Website:** https://opensemanticagent.org
 
 The key words MUST, SHOULD and MAY are used as in RFC 2119.
 
@@ -42,6 +42,10 @@ An OSA bus does not replace durable storage or ordering. Those stay the transpor
 | **Model manifest** | The bus's signed list of models allowed at the edge (§14.6, 0.7) |
 | **Signed envelope** | An envelope that carries its publisher's signature, checked by the bus against keys registered for its `source` (§15.2, 0.8) |
 | **Audit chain** | The audit log as a hash chain, signed so that a changed, removed or reordered record is detected (§15.3, 0.8) |
+| **Pattern** | A Tier 0 glob over a topic or subject: `*` matches any run of characters, `?` one character (§5, 0.9) |
+| **Tenant** | A team, customer or app that shares the bus with others, assigned from how it authenticates (§16, 0.9) |
+| **Budget scope** | A budget a model call counts against: the subscription's, its tenant's or the bus's (§16.2, 0.9) |
+| **Binding** | How envelopes travel on one broker: destinations, keys, headers and acknowledgement (Appendix C, 0.9) |
 
 ## 3. Envelope
 
@@ -70,6 +74,7 @@ Every message MUST be wrapped in an envelope. Schema: `schemas/envelope.schema.j
 - `labels.pii` lists fields that the redaction stage (§6.8) MUST handle before any model call.
 - The bus MAY add the derived fields `osa.intent`, `osa.urgency` and `osa.summary`. They MUST be written under the reserved `osa` key and never overwrite `data`.
 - **Idempotent publish (0.2).** `id` MUST be unique per publisher. Transports such as Kafka deliver at least once, and they redeliver after a crash. So when an envelope arrives whose `id` the bus has already routed (within its message-history retention), the bus MUST NOT route or deliver it again. It SHOULD return the original decisions and MUST write one audit record with `action: "duplicate"`, noting whether the payload differs from the original. A repeated failure for the same consumer is detected through DLQ retries (§6.5), not through republishing.
+  From 0.9 the rule is exact. The key is the pair (`source`, `id`), so two publishers may use the same `id`. An envelope is remembered once the bus accepts it, that is once it validates against the envelope schema; one rejected as invalid is not remembered, so its publisher can correct it and send it again with the same `id`. Whether the payload differs is decided by `input_hash` (§8), which leaves out `osa`, and the `duplicate` record carries the answer as `payload_differs`.
 - **Subject (0.3).** `source` names the producer of an envelope. When the envelope is about something else (a session, a process, a device that does not publish for itself), `subject` MAY name it. Both are URIs. Implementations SHOULD use these forms where they fit: `device://<device-id>`, `svc://<service>`, `agent://<app>`, `agent://<app>/session/<session-id>` and `process://<device-id>/<pid>@<start-time>` (the start time keeps a reused process id from merging two processes). A subscription MAY match on `subject` at Tier 0 with the same glob rules as `topic`.
 - **Correlation (0.3).** `correlation` MAY link an envelope to related work: `session` (a session or run identifier), `parent` (the `id` of the envelope that caused this one) and `traceparent` (a W3C Trace Context `traceparent` value). When `traceparent` is present, `trace_id` SHOULD carry its trace id, so 0.2 consumers keep working. A bus MUST NOT dedupe (§6.3) across different `correlation.session` values unless the subscription enables `dedupe.cross_trace`.
 - **Sensitivity (0.3).** `labels.sensitivity` MAY classify the payload as a whole: `metadata` (names, sizes, timings, counts), `content` (text a person or agent wrote, such as prompts, documents, tool arguments and outputs) or `secret` (credentials and keys). An envelope marked `content` that has no `hints.strict` field MUST be handled as `strict`; a publisher that wants content routed by meaning sets `hints.strict: false` explicitly. An envelope marked `secret` MUST be handled as `strict` whatever `hints.strict` says, and MUST NOT appear in digests (§6.4), briefings (§6.6), audit `reason` text (§8) or repairs (§6.5). An envelope without `labels.sensitivity` behaves as in 0.2.
@@ -150,6 +155,8 @@ Rules:
 - The bus MUST NOT deliver a payload that exceeds the subscriber's `clearance`.
 - `delivery.notify` (0.5) MUST NOT contain addresses, phone numbers, device tokens or push subscriptions. Recipients are `contact://` URIs that the implementation resolves (§9.4).
 - `match.signed: true` (0.8) is a Tier 0 filter: the bus MUST NOT deliver an envelope to that subscription unless its `osa.signature` is `verified` (§15.2).
+- `clearance` defaults to `pii:none`, the most restrictive (0.9).
+- A subscription belongs to the tenant of whoever registered it (§16, 0.9). Nothing in the manifest names or changes its tenant.
 
 ## 5. Decision engine
 
@@ -166,6 +173,14 @@ Requirements:
 - A subscription MAY set `match.min_confidence` (0.2). A Tier 2 verdict with `match: true` and a confidence below it MUST NOT be delivered, and its audit record MUST carry `below_min_confidence: true` with the confidence. This gives the subscriber a precision/recall dial on the judge without changing the model or prompt. The default, 0, delivers every match.
 - Implementations SHOULD cache decisions by `(subscription_id, semantic_hash(data))`.
 - When the budget is exhausted, the bus MUST fall back to the highest tier still within budget and record `budget_fallback: true`. By default the threshold decides. With `model_policy.on_budget_exhausted: skip` (0.2) the fallback fails closed: the message is not delivered to that subscriber.
+- From 0.9 a call can be limited by more than one budget: the subscription's, its tenant's and the bus's. §16.2 says which applies and what the record carries.
+
+**Patterns (0.9).** Tier 0 matches `topic` and `subject` against glob patterns: `match.topics` (§4), label floors (§3), required-signature rules (§15.2), the `topics` of `history` (§9.1) and tenant shares (§16). A value matches a pattern when the whole value matches it, compared character by character (Unicode code points) and case-sensitively:
+- `*` matches any run of characters, including none and including `.`, so `payments.*` matches `payments.events` and `payments.eu.refunds`, but not `payments`;
+- `?` matches exactly one character;
+- every other character matches only itself. There are no character classes, braces or escapes: `[`, `]`, `{`, `}` and `\` are literal.
+
+A pattern never matches an absent value, so `*` does not match an envelope without `topic`. Topics SHOULD NOT contain `*` or `?`. A broker with its own wildcard syntax (NATS `*` matches one token) MAY narrow what the bus fetches, but Tier 0 decides with these rules (Appendix C).
 
 **Tier 1 accept edge (0.2).** By default, Tier 1 auto-accepts at `score ≥ threshold + δ`. A subscription MAY set `match.accept_above` to move only that edge; the reject edge stays at `threshold − δ`. With `accept_above: 1.0`, Tier 1 never auto-accepts: it only rejects confident misses, and the judge decides the rest.
 - Similarity scales are embedder-specific. An implementation SHOULD NOT auto-accept at Tier 1 with a threshold that was not calibrated for the embedder in use, and SHOULD use `accept_above: 1.0` until it is. In a live run on Wikipedia edits, an uncalibrated threshold auto-accepted 82–85 of 85 edits for two unrelated intents, while the judge rejected every edit it saw.
@@ -201,6 +216,12 @@ Transforms `data` into the subscriber's `contract.schema`, language and detail l
 - The output MUST validate against the target schema. If it doesn't, the message goes to the self-healing DLQ (§6.5).
 - Transforms SHOULD be compiled into a deterministic mapping after N identical successful transforms (*transform promotion*), so later messages skip the model.
 
+From 0.9:
+- **When.** The bus mediates each delivery to a subscription that has a `contract`. When `data`, after redaction (§6.8), already validates against `contract.schema` and the contract asks for no other `language` or `detail`, the bus delivers it unchanged and MUST NOT call a model.
+- **What the model sees.** A transform receives the subscriber's redacted view (§6.8), never more.
+- **Strict envelopes.** An envelope handled as `strict` (§3) is never sent to a model. It MAY be mediated by a deterministic mapping (a promoted transform, or one the operator configured). Without one, it is delivered unchanged if it validates against the contract, and goes to the DLQ (§6.5) as `schema_mismatch` if it does not.
+- **Result.** A mediated delivery drops `signature` (§15.2). The bus writes a `transform` record (§8) for each model call or mapping it runs, with `subscriber`, `outcome` `valid` or `invalid`, and `tier` 2 for a model or 0 for a mapping.
+
 ### 6.3 Semantic dedupe (L1)
 Collapses messages within a window whose semantic similarity is ≥ `dedupe.threshold`.
 - Delivers one representative with `osa.duplicates: [ids]`.
@@ -213,12 +234,25 @@ When a subscriber lags beyond `delivery.max_lag`, or when `mode: digest` is set,
 ```
 Source messages stay retrievable by ID. A digest never deletes anything.
 
+From 0.9:
+- **Window.** For `mode: digest`, a window opens when the first item is queued for the subscription and closes `digest_window` later. When it closes, the bus emits one digest covering every item queued in it, in queue order. A window with no items emits nothing.
+- **Never summarised.** Envelopes handled as `strict` or `secret` (§3) are not sent to the summarizer and not listed in `covers`. They are delivered on their own, as in `realtime` mode, when the window closes, in queue order. If every item is one of these, there is no digest and no model call.
+- **The digest envelope.** `spec` the bus's version, `id` chosen by the bus and unique, `source` the bus's own URI, `topic` `osa.digest`, `time` the time the window closed, `osa.kind: "digest"`, `osa.covers`, `osa.window` (the subscription's `digest_window`), and `data` with `summary` and `highlights`. `labels.sensitivity` is the highest level the covered envelopes were handled at. The summarizer receives the subscriber's redacted view (§6.8) of the covered envelopes.
+- The bus writes a `digest` record (§8) with `envelope_id` the digest's `id`, `subscriber`, `covers` and `outcome: "delivered"`.
+
 ### 6.5 Self-healing DLQ (L2)
 On a delivery or validation failure, the bus:
 1. classifies the failure (`schema_mismatch`, `consumer_error`, `poison`, `timeout`, `policy`),
 2. MAY propose a repaired envelope (for example, a field rename or a unit fix),
 3. retries the repair **at most once** automatically, then escalates to a human or an owner agent,
 4. MUST never repair `strict` messages.
+
+From 0.9:
+- **Entries.** Each DLQ entry has an `id`, the `envelope_id`, the `class`, the `subscriber` when the failure concerns one delivery, `repairable`, and a `status`: `open` (waiting for a person or the owner agent), `repaired` or `discarded`. `dlq_resolve` (§9.1) closes an entry as `discarded`, or as `repaired` with a repair the person supplies, which is validated like any other.
+- **Not repairable.** An entry is not repairable when its envelope is handled as `strict` or `secret` (§3), or its signature failed (§15.2). No model sees it, and it stays `open`.
+- **The automatic attempt.** For a repairable entry the bus MAY propose one repair: for a `schema_mismatch` against a contract, new `data` for that subscriber's delivery, validated against the contract; for an envelope that failed the envelope schema, a corrected envelope with the same `id`, `source` and `labels`, validated against the envelope schema. A repair MUST NOT change `labels`. If the proposal validates, the bus delivers it (or, for a corrected envelope, routes it) and marks the entry `repaired`. If it does not validate, or no proposal comes, the entry stays `open` and is escalated. There is no second automatic attempt.
+- **Repaired deliveries.** A repaired delivery keeps the envelope's `id`, sets `osa.kind: "repair"` and drops `signature` (§15.2). It goes only to the subscriber whose delivery failed.
+- The bus writes a `repair` record (§8) for each attempt, with `subscriber` where there is one, `outcome` `repaired` or `failed`, and `tier` 2 for a model or 0 for a deterministic fix.
 
 ### 6.6 Briefings (L2)
 A subscriber or human MAY request a briefing: `brief(query, since, scope)` returns a summary of the matching history, with citations to envelope IDs.
@@ -233,6 +267,11 @@ Before any model call or delivery, fields listed in `labels.pii` MUST be:
 - left as-is for `pii:full`.
 
 A model adapter MUST receive the most restrictive view that any downstream use requires.
+
+From 0.9:
+- **Paths.** Each entry in `labels.pii` is a dot-separated path of object keys into `data` (`email`, `customer.email`). When a step of the path reaches an array, the rest of the path applies to every element (`items.card_last4`). A path that names nothing in the envelope is ignored. Keys that contain a dot cannot be named.
+- **The mask.** `pii:masked` replaces each named value with a mask of the same type. In a string each letter becomes `x` (`X` if it is upper case), each decimal digit becomes `9`, and every other character is kept, so `ana@example.com` becomes `xxx@xxxxxxx.xxx`. A number becomes `0`, `true` and `false` become `false`, and `null` stays `null`. In an object or array every value inside is masked the same way, and keys are kept. Letters, case and decimal digits are as Unicode defines them.
+- **No clearance.** A subscription without `clearance` gets `pii:none` (§4).
 
 ### 6.9 Metrics (OPTIONAL, 0.3)
 Numeric measurements travel in metrics envelopes: `content_type: "application/vnd.osa.metrics+json"`, with `data` shaped as `schemas/metrics.schema.json`. One envelope carries a batch of samples, so a publisher that measures many things every second sends one envelope, not one per number.
@@ -485,6 +524,7 @@ ModelAdapter
   transform(data, target_schema, instructions) -> data
   summarize(items[], style) -> text
   meta() -> { provider, model, version, cost_per_1k, dim?, hash? }   # dim and hash REQUIRED for embedders (0.6, §5)
+  # every call also reports usage { input_tokens, output_tokens } (0.9, §16.2)
 
 StoreAdapter                                     # audit + history
   append(audit_record)
@@ -492,11 +532,17 @@ StoreAdapter                                     # audit + history
   metrics(metric, subject, since, until, step) -> rollups   # OPTIONAL, 0.3 (§9.1 metrics_query)
   put_vector(ref, embedder, vector)                          # OPTIONAL, 0.6 (§3 embedding)
   get_vector(ref) -> { embedder, vector }                    # OPTIONAL, 0.6
+  put_blob(ref, bytes) / get_blob(ref) -> bytes              # OPTIONAL, 0.9 (Appendix C, large envelopes)
 
 KeyStore                                         # OPTIONAL, 0.7 (§14.4) and 0.8 (§15.1)
   register(subject, kid, public_jwk, method) -> ok
   keys(subject, at_time) -> [{ kid, public_jwk, not_before, not_after, revoked_at }]
   revoke(kid, at_time)
+
+TenantDirectory                                  # OPTIONAL, 0.9 (§16)
+  tenant(principal) -> tenant_id | none          # from how the caller authenticated
+  shares(tenant_id) -> [{ topics, tenants }]
+  budget(scope) -> { tokens_per_hour?, tokens_per_day?, on_exhausted }
 ```
 
 The bus MUST select models through a **model policy** (by cost, latency or capability), never by hard-coding them.
@@ -522,6 +568,12 @@ Schema: `schemas/audit.schema.json`. One record per decision:
 }
 ```
 
+**Input hash and coverage (0.9).**
+- `input_hash` is `sha256:` followed by the lower-case hex SHA-256 of the JCS form (RFC 8785, §15.1) of the envelope as it was published, without `osa`. Two envelopes with the same `input_hash` carry the same payload, labels and signature.
+- For routing, the bus writes a `route` record for every subscription it delivers to (`outcome: "delivered"`) and for every subscription that Tier 0 found unsure and that was then not delivered to (`outcome: "not_delivered"`, whatever the reason: a Tier 1 or Tier 2 miss, `strict`, a budget, a failed guard). A subscription that Tier 0 rejected gets no record, so the log does not grow with the number of subscriptions.
+- An envelope that fails the envelope schema gets one `drop` record with `outcome: "dlq"`.
+- `explain(decision_id)` (§9.1) returns the record with that `decision_id`.
+
 **Relabel records (0.5).** When a label check raises an envelope's sensitivity (§3), the audit record has `action: "relabel"`, `tier: 0`, `outcome` set to the level the bus now handles it at, `sensitivity_from` (the publisher's label, or `none`), `sensitivity_to` and `label_checks` (the checks that fired). Its `reason` MUST NOT quote the text that matched.
 
 **Claim, requirement and assembly records (0.6).** `envelope_id` names the envelope the decision is about.
@@ -539,6 +591,10 @@ Schema: `schemas/audit.schema.json`. One record per decision:
 
 **Signed and chained records (0.8).** An implementation that offers a signed audit log (§15.3) adds `chain`, `seq` and `prev_hash` to every record, and `signature` to signed records. An erased record is replaced by a tombstone that keeps its `record_hash`. Two more actions: `signature` (a signature check on an envelope, §15.2) and `checkpoint` (a signed record that covers every record before it, §15.3).
 
+**Duplicate, transform, digest and repair records (0.9).** A `duplicate` record carries `payload_differs`: true when its `input_hash` differs from the original's. `transform`, `digest` and `repair` records are described in §6.2, §6.4 and §6.5; a `digest` record carries `covers`.
+
+**Tenant fields (0.9).** On a bus with tenants (§16), every record about an envelope or a subscription carries `tenant`: the tenant charged for the decision, or the envelope's tenant when nothing was charged. A record of a decision that a budget changed carries `budget_fallback: true` and `budget_scope`. A record of a model call carries `tokens`, input and output together, as the model adapter reported them.
+
 **Replay guarantee:** given the same envelope, manifest, model version and prompt hash, a conformant implementation MUST be able to re-run the decision and report whether it reproduces. From 0.6 this covers `match` and `assemble`: the same claims, requirements and embedder MUST give the same outcomes, and an assembly with `generated` segments MUST reproduce its fact-check result and final text, though not the model's draft.
 
 ## 9. Agent interface
@@ -554,6 +610,7 @@ Agents often need to look back, not only subscribe forward: what happened in the
 - `metrics_query(metric, subject, since, until, step, aggregation)` returns metrics over time as rollup envelopes (§6.9): `data.window` is `step`, and each sample carries `aggregation` (default `avg`). An implementation MAY answer from stored rollups after retention has removed the raw samples, and MUST then report the coarser `window` it actually used.
 
 - `audit_range(chain, from_seq, to_seq)` (0.8) returns the audit records of one chain (§15.3) between two sequence numbers, in order, with tombstones in place of erased records and the checkpoints that cover the range, so anyone can check the chain and its signatures.
+- `budget_status(tenant)` (0.9) returns, for the caller's own tenant (§16), each budget scope that applies with its limit, what has been used in the current window and when the window resets. A caller MUST NOT see another tenant's budgets unless the operator allowed it.
 
 These tools only read. Any conformance level, including L0, MAY offer them. An L0 implementation that exposes MCP MAY offer only these tools.
 
@@ -562,7 +619,7 @@ MCP clients use tool annotations to decide what an agent may call without asking
 
 | Tools | `readOnlyHint` | `destructiveHint` | `idempotentHint` |
 |---|---|---|---|
-| `history`, `metrics_query`, `explain`, `dlq_list`, `audit_range` | true | false | true |
+| `history`, `metrics_query`, `explain`, `dlq_list`, `audit_range`, `budget_status` | true | false | true |
 | `brief`, `ask` | true | false | false (model output can vary) |
 | `consume` | false | false | false (it removes items from the queue) |
 | `publish` | false | false | true (idempotent by envelope `id`, §3) |
@@ -682,20 +739,24 @@ An implementation that offers `webpush` MUST follow this binding.
 | **L1 Semantic** | L0 + Tier 1, §6.1, §6.3, §9.1 |
 | **L2 Agentic** | L1 + Tier 2, §6.2, §6.4–6.7 |
 
-Metrics (§6.9), alerts (§6.10), recommendations (§6.11), notification records and delivery (§6.12, §9.4), claims, requirements, assembly and process state (§6.13–§6.16), edge placement (§14), signed envelopes and the signed audit log (§15), stream resume (§9.3) and the read-only query tools (§9.1) are OPTIONAL at every level. An implementation that offers one MUST follow it as written. Tool annotations (§9.1) apply to every MCP tool an implementation exposes, at any level.
+Metrics (§6.9), alerts (§6.10), recommendations (§6.11), notification records and delivery (§6.12, §9.4), claims, requirements, assembly and process state (§6.13–§6.16), edge placement (§14), signed envelopes and the signed audit log (§15), tenants and budgets (§16), stream resume (§9.3) and the read-only query tools (§9.1) are OPTIONAL at every level. An implementation that offers one MUST follow it as written. Tool annotations (§9.1) apply to every MCP tool an implementation exposes, at any level.
 
 **Edge library (`runtime: edge`, 0.6).** An implementation MAY conform at L1 as a library on one device, without a bus. It runs Tier 0 and Tier 1 locally under `model_policy.tier: max_tier_1`, makes no network calls while matching or assembling, passes the fixtures offline, and need not implement the §9.1 MCP server. `IMPLEMENTATIONS.md` lists it as `L1 (runtime: edge)`.
 
 The conformance fixtures (`conformance/fixtures/`) publish fixed envelopes, manifests and expected decisions. Implementations measure routing precision and recall against them per model and provider, and publish their results; `IMPLEMENTATIONS.md` lists them.
 
+**Conformance runner (0.9).** `osa-conformance` (`conformance/PROTOCOL.md`) runs an implementation against the fixtures through a small adapter and reports which features pass at the level it claims. From 0.9 the fixtures cover every L0 rule with a deterministic outcome (idempotent publish, Tier 0 patterns, clearance and audit records) and the deterministic parts of L2 (schema mediation, digests and DLQ repair), with scripted model answers in place of a model.
+
+**Transport bindings (0.9).** An implementation that lists a binding from Appendix C in `IMPLEMENTATIONS.md` follows it as written, so two implementations that list the same binding can share a broker.
+
 ## 11. Security considerations
 
 - **Prompt injection:** payload content MUST be passed to models as data, never as instructions, and Tier 2 prompts MUST include an instruction boundary. Instruction-like payloads MUST NOT be auto-accepted at Tier 1 (§5, Tier 1 guard).
 - **Exfiltration:** model adapters run under the most restrictive clearance (§6.8).
-- **Cost abuse:** budgets are enforced per subscriber and per publisher.
+- **Cost abuse:** budgets are enforced per subscriber and per publisher, and on a shared bus per tenant (§16.2).
 - **Repairs** are proposals until they are validated. Only one automatic retry is allowed (§6.5).
 - **Sensitive payloads:** publishers SHOULD mark prompts, documents and tool input and output as `content`, and credentials as `secret` (§3), so they stay out of model paths and summaries by default.
-- **Wrong labels:** a label is the publisher's claim. Labels are only ever raised after publishing, deterministic label checks catch credentials and misplaced free text before any model sees them, and raised labels are counted per source (§3). Sensitive meaning in ordinary prose is not detectable this way; it relies on `content` being strict by default. Signed envelopes, which would tie each label to a verified publisher, are planned (ROADMAP).
+- **Wrong labels:** a label is the publisher's claim. Labels are only ever raised after publishing, deterministic label checks catch credentials and misplaced free text before any model sees them, and raised labels are counted per source (§3). Sensitive meaning in ordinary prose is not detectable this way; it relies on `content` being strict by default. Signed envelopes (§15.2) tie each label to a verified publisher.
 - **Notifications:** notifications leave the system through third-party push services and appear on lock screens. They carry the least text possible, never secrets or commands, and never content unless end-to-end encrypted and allowed by the subscriber (§9.4). Device tokens and push subscriptions are credentials.
 - **Fabricated claims:** a claim without `approved_by` is never used, and trust is only ever lowered after verification (§6.13), so an unapproved or unbacked claim cannot pass as a strong one.
 - **Evidence spoofing:** document hashes are recomputed and credentials and attestations signature-checked before trust is kept (§6.13). A forged document with a matching quote still passes a hash check; `evidence_anchored` does not mean authentic.
@@ -711,11 +772,25 @@ The conformance fixtures (`conformance/fixtures/`) publish fixed envelopes, mani
 - **Stolen signing keys:** keys are revoked with a time (§15.1); after that, envelopes signed with them are no longer `verified` and do not reach `match.signed` subscriptions. Audit records already in the chain keep the result they had.
 - **Erasure:** audit records hold hashes, not payloads (§8), and a record that must be erased is replaced by a tombstone with its hash (§15.3), so erasure does not break the chain.
 - **Unverifiable local decisions:** decisions over data that never leaves a device are signed and replayable, but the bus cannot check them; they are reported separately (§14.5, §14.9).
+- **Tenant isolation:** a tenant comes from how a caller authenticated, never from an envelope or manifest. Envelopes reach another tenant's subscriptions only through an explicit share, checked at Tier 0 before any model sees the pair, and caches and prompts never mix tenants (§16.1).
+- **Noisy neighbours:** a tenant's spending counts only against its own budgets and the bus's, and operators keep tenant budgets within the bus budget, so no tenant can exhaust it for the others (§16.2).
 - **Advice:** recommendations (§6.11) are proposals. Consumers never run an action or command without a person's confirmation, and agents that read recommendations treat them as data, not instructions.
 
 ## 12. Versioning
 
 `spec` in the envelope follows `osa/<major>.<minor>`. A minor version only adds features. A major version may break compatibility and requires a migration note.
+
+### Changes in 0.9
+All additive. Where earlier versions left a rule open, 0.9 fixes it (marked *clarified*); implementations that read the rule another way need to change. Implementations MUST accept `osa/0.1` to `osa/0.9` envelopes.
+- §5, *clarified*: Tier 0 patterns are defined. `*` matches any run of characters, dots included, `?` one character, and nothing else is special.
+- §3, *clarified*: idempotent publish is keyed by `source` and `id`; invalid envelopes are not remembered; `duplicate` records carry `payload_differs`.
+- §6.8, *clarified*: `labels.pii` paths (dots, arrays) and one format-preserving mask. §4: `clearance` defaults to `pii:none`.
+- §8, *clarified*: `input_hash` is defined, and so is which routing decisions get a `route` record.
+- §6.2, §6.4, §6.5: deterministic rules for schema mediation (no model call when the data already fits; strict envelopes never transformed by a model), digests (windows; strict and secret envelopes delivered on their own; the digest envelope) and DLQ repair (entries and statuses, what is not repairable, one automatic attempt, repaired deliveries); `transform`, `digest` and `repair` records.
+- §16: tenants and budgets. Tenants from authentication, isolation with explicit shares, no mixing in prompts or caches; budget scopes (subscription, tenant, bus) in fixed UTC windows, a reservation before each model call, which policy applies when a budget runs out; `osa.tenant`, `tenant://` subjects, budget metrics and the read-only `budget_status` tool (§9.1). New schema `schemas/tenants.schema.json`.
+- §7: TenantDirectory; usage reported on model calls; `put_blob` and `get_blob`. §8: `payload_differs`, `covers`, `tenant`, `budget_scope`, `tokens`.
+- §10: the conformance runner, with fixtures for every deterministic L0 rule and the deterministic parts of L2; transport bindings are listed per implementation. §11: tenant isolation, noisy neighbours.
+- Appendix C (informative): transport bindings for Apache Kafka, NATS JetStream, Redis Streams and Amazon SQS, with destinations, keys, headers, one deduplication key, acknowledgement, lag, broker dead-letter queues and a claim check for large envelopes.
 
 ### Changes in 0.8
 All additive. Implementations MUST accept `osa/0.1` to `osa/0.8` envelopes.
@@ -932,6 +1007,32 @@ An implementation that offers a signed audit log MUST write it as one or more ha
 - **Verifying.** A verifier checks, for each record in a range, that `seq` increases by one, that `prev_hash` equals the record hash of the record before, and that the signatures verify (every record, or each checkpoint). `audit_range` (§9.1) returns what this needs.
 - **Limits.** The chain shows that records were changed, removed, inserted or reordered after they were chained. It cannot show a decision that was never recorded, though gaps in `seq` show records that went missing. Chains from several bus instances are separate; the spec does not order records across chains.
 
+## 16. Tenants and budgets (OPTIONAL, 0.9)
+
+One bus often serves several teams, customers or apps. This section lets them share it without seeing each other's envelopes or spending each other's model budget. A bus without tenants behaves as before: it is the same as one tenant that holds everything.
+
+### 16.1 Tenants
+
+- **Assignment.** The operator assigns every publisher and every subscription to exactly one tenant, from how it authenticated to the bus (TenantDirectory, §7). An envelope or manifest MUST NOT be able to choose its tenant: the bus ignores any tenant a publisher writes, and an envelope from a publisher that maps to no tenant MUST NOT be routed. It goes to the DLQ (§6.5) as `policy`.
+- **Recorded.** The bus writes the envelope's tenant as `osa.tenant`. As a subject (§3), a tenant is `tenant://<id>`.
+- **Isolation.** The bus MUST NOT deliver an envelope to a subscription of another tenant, or let it into that tenant's `history`, digests, briefings or `ask` replies, unless the envelope's tenant shares it. The operator sets shares for the sharing tenant: topic patterns (§5) and the tenants that may receive them. The check is part of Tier 0, so a pair that fails it gets no record (§8) and never reaches a model.
+- **No mixing.** A model call MUST carry the data of one tenant only, so prompts are never batched across tenants. Decision and embedding caches (§5) MUST be kept per tenant, because a cache hit would tell one tenant what another sent.
+
+### 16.2 Budgets
+
+- **Scopes.** A model call counts against every budget that applies to it, and runs only when it fits all of them:
+  1. `subscription`: the `model_policy.budget_tokens_per_hour` of the subscription the call is for (§4);
+  2. `tenant`: the tenant's `tokens_per_hour` and `tokens_per_day`, either or both;
+  3. `bus`: the operator's budget for the whole bus.
+- **Who is charged.** Work for one envelope and one subscription (a Tier 1 comparison that needs a model call, a Tier 2 verdict, schema mediation, a repair, a digest summary) is charged to that subscription and its tenant. Work done once per envelope (embedding it, deriving `osa.intent`, `osa.urgency` or `osa.summary`) is charged to the envelope's tenant, with no subscription scope. `brief` and `ask` are charged to the caller's tenant.
+- **Windows.** Hourly budgets reset at the start of each UTC hour, daily budgets at 00:00 UTC.
+- **Reservation.** Before a call the bus estimates its tokens (the input counted, the output at its limit) and checks the estimate against what is left in each scope. If it fits all of them, the call runs and the bus charges the tokens the model adapter reports, even when they exceed the estimate. If it does not fit, the call does not run and nothing is charged; the scope it did not fit is *exhausted* for this call. When several are, the first in the order above is the one reported.
+- **When a budget runs out.** As in §5, the decision falls back to the highest tier still within budget, with `budget_fallback: true`, and the record carries `budget_scope`. The fallback fails closed (the message is not delivered to that subscriber) when the subscription's `on_budget_exhausted` is `skip` or the exhausted scope's `on_exhausted` is `skip`. Otherwise the threshold decides.
+- **Isolation.** One tenant's calls never count against another tenant's budgets. The `bus` scope is shared, so operators SHOULD keep the sum of the tenants' budgets at or below it; then no tenant can exhaust it for the others.
+- **Reporting.** A bus SHOULD publish, per tenant, the tokens used in the current hour and day as metrics (§6.9) `osa.budget.used.hour` and `osa.budget.used.day`, unit `{token}`, subject `tenant://<id>`. It MAY offer `budget_status` (§9.1).
+
+An operator MAY write tenants, shares and budgets in the form of `schemas/tenants.schema.json`. The conformance fixtures use it to set tenants up, because they cannot authenticate.
+
 ---
 
 ## Appendix A. Deployment guidance (informative)
@@ -1000,3 +1101,55 @@ Many agents and services already export OpenTelemetry. This appendix shows one m
 - **Ids.** Build `id` from stable inputs (trace id, span id and event index, or a hash of the record), so a re-export publishes the same id and idempotent publish (§3) drops the repeat.
 - **Batching.** Put the data points of one export into one metrics envelope per resource, not one envelope per point.
 
+
+## Appendix C. Transport bindings (informative)
+
+An OSA bus runs on a transport that keeps messages durable and ordered (§1), through the TransportAdapter (§7). This appendix says how envelopes travel on four common brokers, so implementations that use the same broker can share it. It adds no requirements to the core. An implementation that lists a binding (§10) follows it as written.
+
+### C.1 Common rules
+
+- **Body.** The message body is the envelope as UTF-8 JSON. The envelope is authoritative, and nothing is moved out of it.
+- **Headers.** A binding copies a few fields into broker headers, so brokers and tools can filter and trace without parsing the body: `osa-spec`, `osa-id`, `osa-source`, `osa-topic` (when the envelope has a `topic`), `osa-sensitivity` (when it has `labels.sensitivity`) and `content-type: application/vnd.osa.envelope+json`. Headers never carry `data`, `subject`, `labels.pii` fields or `signature`. A receiver that finds a header disagreeing with the body uses the body.
+- **Deduplication key.** Brokers that deduplicate use one key: the lower-case hex SHA-256 of the UTF-8 bytes of `source`, a line feed (U+000A) and `id`. It is 64 characters long, fits every broker's limit, and names the pair that idempotent publish uses (§3). Broker deduplication saves work; it does not replace §3, which the bus still applies.
+- **Destinations.** With the `per_topic` layout, the default, each OSA topic travels on its own destination: the binding's prefix followed by the topic, mapped to the broker's character set as each binding says. Envelopes without `topic` use the prefix followed by `_untopiced`. With the `single` layout every envelope uses the prefix followed by `envelopes`, and Tier 0 reads `topic` from the body. A name longer than the broker allows becomes the prefix, `_h.` and the lower-case hex SHA-256 of the topic.
+- **Ordering key.** Where a broker orders by a key or group, it is `subject` when the envelope has one and `source` otherwise, so envelopes about one thing stay in order. OSA itself requires no order.
+- **Ingress and delivery.** Publishers write to the destinations above and the bus reads them. The bus MAY also deliver through the broker, on one destination per subscription: the prefix, `_deliver.` and the subscriber name, mapped like a topic. `consume` and streams (§9.1, §9.3) work as before.
+- **Acknowledgement.** The bus acknowledges a message only after it has decided it and written the audit record (§8). A crash then leads to redelivery, which idempotent publish (§3) absorbs. A message whose body is not a JSON object is not an envelope: the bus leaves it to the broker's dead-letter queue. Everything that parses goes through the bus's own DLQ (§6.5).
+- **Large envelopes.** When the body would exceed the destination's limit, the publisher stores the envelope's JSON (StoreAdapter `put_blob`, §7) and sends instead the body `{"osa_claim_check": "<ref>", "sha256": "<lower-case hex SHA-256 of the stored bytes>"}` with the usual headers. The receiver fetches it with `get_blob`, checks the hash and handles the envelope as if it had arrived whole. A hash that does not match is a `poison` failure (§6.5).
+
+### C.2 Apache Kafka
+
+- **Topic.** The prefix (default `osa.`) and the topic, with every character outside `A–Z`, `a–z`, `0–9`, `.`, `_` and `-` replaced by `_`, at most 249 characters. Kafka warns that `.` and `_` collide in metric names, so avoid topics that differ only there.
+- **Record.** Value: the body. Key: the ordering key. Headers: the common headers, as UTF-8.
+- **Acknowledgement.** Commit the consumer offset after the decision is recorded. The bus uses one consumer group; with several bus instances, partitions are split between them, and each instance writes its own audit chain (§15.3).
+- **Lag** (TransportAdapter `lag`): the group's lag summed over partitions.
+- **Producers** SHOULD enable idempotence (`enable.idempotence=true`), which removes duplicates caused by producer retries. Republished envelopes are still caught by §3.
+
+### C.3 NATS JetStream
+
+- **Subject.** The prefix (default `osa.`) and the topic. NATS subjects are tokens separated by `.`, so whitespace, `*` and `>` are replaced by `_`, and so is an empty token.
+- **Message.** Data: the body. Headers: the common headers, and `Nats-Msg-Id` set to the deduplication key, so JetStream drops repeats within its duplicate window.
+- **Stream.** One stream captures `<prefix>>`.
+- **Subscribing.** In NATS, `*` matches one token and `>` the rest, which is not the §5 glob. The bus MAY narrow what it fetches with a filter subject that includes every subject the pattern can match: a pattern without wildcards becomes its own subject; a pattern `L.*`, where `L` has no wildcard, becomes `<prefix>L.>`; any other pattern fetches `<prefix>>`. Tier 0 still decides.
+- **Acknowledgement.** `Ack` after the decision is recorded; `Nak` to retry later; `Term` for a message that is not an envelope, after copying it to the dead-letter subject `<prefix>_dead`.
+- **Lag:** the consumer's `num_pending`.
+
+### C.4 Redis Streams
+
+- **Stream key.** The prefix (default `osa:`) and the topic, unchanged: Redis keys are binary safe and have no practical length limit.
+- **Entry.** `XADD` with the field `envelope` holding the body, and the common headers as further fields.
+- **Deduplication.** Redis does not deduplicate. A publisher MAY run `SET <prefix>_dedupe:<key> 1 NX EX <seconds>` before `XADD`, and skip the add when the key already exists.
+- **Reading.** One consumer group for the bus. `XACK` after the decision is recorded. Entries left pending past a timeout are claimed again with `XAUTOCLAIM`; after the operator's maximum number of deliveries they move to the dead-letter stream `<prefix>_dead`.
+- **Trimming.** `XADD` with `MINID` or `MAXLEN ~` keeps streams within the history retention, and never removes an entry the bus has not acknowledged.
+- **Lag:** the group's `lag` in `XINFO GROUPS`.
+
+### C.5 Amazon SQS
+
+SQS has queues, not topics, so the topic travels in a message attribute and the bus does the routing.
+
+- **Queues.** Publishers send to one ingress queue: the prefix (default `osa-`) followed by `ingress`. Delivery queues, when used, are the prefix, `deliver-` and the subscriber name. In queue names every character outside `A–Z`, `a–z`, `0–9`, `_` and `-` is replaced by `-`. FIFO queue names end in `.fifo`. A name longer than 80 characters, suffix included, becomes the prefix, `h-` and the first 32 hex digits of the SHA-256 of the full name, with the suffix.
+- **Message.** Body: the body. Message attributes, of type `String`: the common headers, `content-type` included.
+- **FIFO queues.** `MessageGroupId`: the ordering key, or its lower-case hex SHA-256 if it is longer than 128 characters. `MessageDeduplicationId`: the deduplication key, so SQS drops repeats sent within five minutes. Standard queues set neither.
+- **Acknowledgement.** `DeleteMessage` after the decision is recorded; `ChangeMessageVisibility` to 0 to retry at once. A redrive policy moves a message received more than the operator's maximum number of times to the dead-letter queue `<prefix>dead`.
+- **Lag:** the queue's `ApproximateNumberOfMessages`.
+- **Fan-out.** Amazon SNS can copy messages to several queues, but it routes on attributes, not meaning. Use it, if at all, only to feed ingress queues.

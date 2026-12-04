@@ -14,7 +14,7 @@ from referencing import Registry, Resource
 
 _HERE = Path(__file__).resolve().parent
 SCHEMA_NAMES = ("envelope", "subscription", "audit", "stream", "metrics", "alert", "recommendation", "notification",
-                "claim", "requirements", "assembly", "state", "manifest")
+                "claim", "requirements", "assembly", "state", "manifest", "tenants")
 
 
 def _paths() -> dict[str, Path]:

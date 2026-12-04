@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opensemanticagent.org/schemas/tenants.schema.json",
+  "title": "Open Semantic Agent Tenants and Budgets (SPEC 0.9 §16)",
+  "description": "Operator configuration for tenants, shares and budgets. Tenants come from how callers authenticate; `publishers` and `subscribers` are one way to write that mapping down, and the conformance fixtures use them.",
+  "type": "object",
+  "required": ["tenants"],
+  "additionalProperties": false,
+  "properties": {
+    "tenants": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/tenant" }
+    },
+    "bus_budget": { "$ref": "#/$defs/budget", "description": "The budget for the whole bus (the `bus` scope, §16.2)" }
+  },
+  "$defs": {
+    "tenant": {
+      "type": "object",
+      "required": ["tenant"],
+      "additionalProperties": false,
+      "properties": {
+        "tenant": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "description": "The tenant id; as a subject, tenant://<id>" },
+        "publishers": { "type": "array", "items": { "type": "string" }, "description": "Patterns (§5) of the source URIs this tenant's publishers authenticate as" },
+        "subscribers": { "type": "array", "items": { "type": "string" }, "description": "Patterns (§5) of the subscriber names this tenant registers" },
+        "budget": { "$ref": "#/$defs/budget" },
+        "shares": {
+          "type": "array",
+          "description": "Topics whose envelopes other tenants may receive (§16.1)",
+          "items": {
+            "type": "object",
+            "required": ["topics", "tenants"],
+            "additionalProperties": false,
+            "properties": {
+              "topics": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+              "tenants": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "Tenant ids, or \"*\" for every tenant" }
+            }
+          }
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tokens_per_hour": { "type": "integer", "minimum": 0 },
+        "tokens_per_day": { "type": "integer", "minimum": 0 },
+        "on_exhausted": { "enum": ["threshold", "skip"], "default": "threshold" }
+      }
+    }
+  }
+}

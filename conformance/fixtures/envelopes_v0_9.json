@@ -1,0 +1,3124 @@
+{
+  "name": "envelopes_v0_9",
+  "spec": "osa/0.9",
+  "description": "OSA 0.9 draft: the deterministic rules. Tier 0 patterns (§5), idempotent publish (§3), clearance paths and the mask (§6.8) and audit records (§8), required at L0; schema mediation (§6.2), digests (§6.4) and DLQ repair (§6.5) with scripted model answers in `model` (an adapter answers each operation's calls in order and answers nothing once they run out); tenants and budgets (§16). Contract schemas are in `contracts`. Schema cases cover osa.tenant, the new audit fields and the tenants configuration.",
+  "contracts": {
+    "schemas://order_v2": {
+      "type": "object",
+      "required": [
+        "order_id",
+        "amount"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "order_id": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "number"
+        },
+        "email": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "envelope with osa.tenant",
+      "schema": "envelope",
+      "document": {
+        "spec": "osa/0.9",
+        "id": "s-1",
+        "source": "svc://shop",
+        "time": "2026-12-05T10:00:00Z",
+        "data": {
+          "n": 1
+        },
+        "topic": "orders.created",
+        "osa": {
+          "tenant": "acme"
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "osa.tenant must not be empty",
+      "schema": "envelope",
+      "document": {
+        "spec": "osa/0.9",
+        "id": "s-2",
+        "source": "svc://shop",
+        "time": "2026-12-05T10:00:00Z",
+        "data": {
+          "n": 1
+        },
+        "topic": "orders.created",
+        "osa": {
+          "tenant": ""
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "envelope with a tenant:// subject",
+      "schema": "envelope",
+      "document": {
+        "spec": "osa/0.9",
+        "id": "s-3",
+        "source": "svc://shop",
+        "time": "2026-12-05T10:00:00Z",
+        "data": {
+          "n": 1
+        },
+        "topic": "orders.created",
+        "subject": "tenant://acme"
+      },
+      "valid": true
+    },
+    {
+      "name": "duplicate record with payload_differs",
+      "schema": "audit",
+      "document": {
+        "decision_id": "dc-1",
+        "envelope_id": "o-1",
+        "tier": 0,
+        "time": "2026-12-05T10:00:00Z",
+        "action": "duplicate",
+        "outcome": "dropped",
+        "payload_differs": true
+      },
+      "valid": true
+    },
+    {
+      "name": "payload_differs is a boolean",
+      "schema": "audit",
+      "document": {
+        "decision_id": "dc-1",
+        "envelope_id": "o-1",
+        "tier": 0,
+        "time": "2026-12-05T10:00:00Z",
+        "action": "duplicate",
+        "outcome": "dropped",
+        "payload_differs": "yes"
+      },
+      "valid": false
+    },
+    {
+      "name": "digest record with covers",
+      "schema": "audit",
+      "document": {
+        "decision_id": "dc-1",
+        "envelope_id": "digest-1",
+        "tier": 2,
+        "time": "2026-12-05T10:00:00Z",
+        "action": "digest",
+        "outcome": "delivered",
+        "subscriber": "ops",
+        "covers": [
+          "a1",
+          "a2"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "name": "route record with tenant and budget scope",
+      "schema": "audit",
+      "document": {
+        "decision_id": "dc-1",
+        "envelope_id": "o-1",
+        "tier": 1,
+        "time": "2026-12-05T10:00:00Z",
+        "action": "route",
+        "outcome": "not_delivered",
+        "subscriber": "acme-fraud",
+        "tenant": "acme",
+        "budget_fallback": true,
+        "budget_scope": "tenant",
+        "tokens": 0
+      },
+      "valid": true
+    },
+    {
+      "name": "budget_scope is subscription, tenant or bus",
+      "schema": "audit",
+      "document": {
+        "decision_id": "dc-1",
+        "envelope_id": "o-1",
+        "tier": 0,
+        "time": "2026-12-05T10:00:00Z",
+        "action": "route",
+        "outcome": "not_delivered",
+        "budget_scope": "global"
+      },
+      "valid": false
+    },
+    {
+      "name": "tokens are not negative",
+      "schema": "audit",
+      "document": {
+        "decision_id": "dc-1",
+        "envelope_id": "o-1",
+        "tier": 0,
+        "time": "2026-12-05T10:00:00Z",
+        "action": "transform",
+        "outcome": "valid",
+        "tokens": -1
+      },
+      "valid": false
+    },
+    {
+      "name": "tenants configuration",
+      "schema": "tenants",
+      "document": {
+        "tenants": [
+          {
+            "tenant": "acme",
+            "publishers": [
+              "svc://acme-*"
+            ],
+            "subscribers": [
+              "acme-*"
+            ],
+            "budget": {
+              "tokens_per_hour": 1000,
+              "tokens_per_day": 20000,
+              "on_exhausted": "skip"
+            },
+            "shares": [
+              {
+                "topics": [
+                  "status.*"
+                ],
+                "tenants": [
+                  "globex"
+                ]
+              }
+            ]
+          }
+        ],
+        "bus_budget": {
+          "tokens_per_hour": 100000
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "tenants: unknown field",
+      "schema": "tenants",
+      "document": {
+        "tenants": [
+          {
+            "tenant": "acme",
+            "quota": 5
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "tenants: on_exhausted is threshold or skip",
+      "schema": "tenants",
+      "document": {
+        "tenants": [
+          {
+            "tenant": "acme",
+            "budget": {
+              "on_exhausted": "drop"
+            }
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "tenants: an id has no spaces",
+      "schema": "tenants",
+      "document": {
+        "tenants": [
+          {
+            "tenant": "acme corp"
+          }
+        ]
+      },
+      "valid": false
+    },
+    {
+      "name": "tenants: a share names tenants",
+      "schema": "tenants",
+      "document": {
+        "tenants": [
+          {
+            "tenant": "acme",
+            "shares": [
+              {
+                "topics": [
+                  "status.*"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false
+    }
+  ],
+  "handling": [
+    {
+      "name": "pattern 'payments.*' matches 'payments.events'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "payments.*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "payments.events"
+        }
+      },
+      "expect": {
+        "delivered": [
+          "s"
+        ]
+      }
+    },
+    {
+      "name": "pattern 'payments.*' matches 'payments.eu.refunds'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "payments.*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "payments.eu.refunds"
+        }
+      },
+      "expect": {
+        "delivered": [
+          "s"
+        ]
+      }
+    },
+    {
+      "name": "pattern 'payments.*' does not match 'payments'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "payments.*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "payments"
+        }
+      },
+      "expect": {
+        "delivered": []
+      }
+    },
+    {
+      "name": "pattern '*.events' matches 'payments.events'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "*.events"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "payments.events"
+        }
+      },
+      "expect": {
+        "delivered": [
+          "s"
+        ]
+      }
+    },
+    {
+      "name": "pattern 'a.*.c' matches 'a.b.b.c'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "a.*.c"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "a.b.b.c"
+        }
+      },
+      "expect": {
+        "delivered": [
+          "s"
+        ]
+      }
+    },
+    {
+      "name": "pattern 'pay?ents.events' matches 'payments.events'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "pay?ents.events"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "payments.events"
+        }
+      },
+      "expect": {
+        "delivered": [
+          "s"
+        ]
+      }
+    },
+    {
+      "name": "pattern 'pay?ents.events' does not match 'paments.events'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "pay?ents.events"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "paments.events"
+        }
+      },
+      "expect": {
+        "delivered": []
+      }
+    },
+    {
+      "name": "pattern '[ab].x' does not match 'a.x'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "[ab].x"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "a.x"
+        }
+      },
+      "expect": {
+        "delivered": []
+      }
+    },
+    {
+      "name": "pattern '[ab].x' matches '[ab].x'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "[ab].x"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "[ab].x"
+        }
+      },
+      "expect": {
+        "delivered": [
+          "s"
+        ]
+      }
+    },
+    {
+      "name": "pattern 'orders.{created,paid}' does not match 'orders.created'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "orders.{created,paid}"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "orders.created"
+        }
+      },
+      "expect": {
+        "delivered": []
+      }
+    },
+    {
+      "name": "pattern 'Payments.*' does not match 'payments.events'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "Payments.*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "payments.events"
+        }
+      },
+      "expect": {
+        "delivered": []
+      }
+    },
+    {
+      "name": "pattern 'payments.events' matches 'payments.events'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "payments.events"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "payments.events"
+        }
+      },
+      "expect": {
+        "delivered": [
+          "s"
+        ]
+      }
+    },
+    {
+      "name": "pattern 'payments.event' does not match 'payments.events'",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "payments.event"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "payments.events"
+        }
+      },
+      "expect": {
+        "delivered": []
+      }
+    },
+    {
+      "name": "pattern '*' does not match None",
+      "section": "5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "p-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          }
+        }
+      },
+      "expect": {
+        "delivered": []
+      }
+    },
+    {
+      "name": "the same envelope twice is delivered once",
+      "section": "3",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          }
+        ]
+      },
+      "expect": {
+        "delivered": [
+          [
+            "s"
+          ],
+          []
+        ],
+        "duplicates": [
+          {
+            "envelope_id": "o-1",
+            "payload_differs": false
+          }
+        ],
+        "queued": {
+          "s": 1
+        }
+      }
+    },
+    {
+      "name": "same id and source with another payload is a duplicate that differs",
+      "section": "3",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 2
+            },
+            "topic": "orders.created"
+          }
+        ]
+      },
+      "expect": {
+        "delivered": [
+          [
+            "s"
+          ],
+          []
+        ],
+        "duplicates": [
+          {
+            "envelope_id": "o-1",
+            "payload_differs": true
+          }
+        ],
+        "queued": {
+          "s": 1
+        }
+      }
+    },
+    {
+      "name": "the same id from another source is not a duplicate",
+      "section": "3",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://other",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          }
+        ]
+      },
+      "expect": {
+        "delivered": [
+          [
+            "s"
+          ],
+          [
+            "s"
+          ]
+        ],
+        "duplicates": [],
+        "queued": {
+          "s": 2
+        }
+      }
+    },
+    {
+      "name": "osa is not part of the payload",
+      "section": "3",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created",
+            "osa": {
+              "summary": "an order"
+            }
+          }
+        ]
+      },
+      "expect": {
+        "delivered": [
+          [
+            "s"
+          ],
+          []
+        ],
+        "duplicates": [
+          {
+            "envelope_id": "o-1",
+            "payload_differs": false
+          }
+        ],
+        "queued": {
+          "s": 1
+        }
+      }
+    },
+    {
+      "name": "an invalid envelope is not remembered",
+      "section": "3",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          }
+        ]
+      },
+      "expect": {
+        "delivered": [
+          [],
+          [
+            "s"
+          ]
+        ],
+        "duplicates": [],
+        "queued": {
+          "s": 1
+        }
+      }
+    },
+    {
+      "name": "each repeat gets its own duplicate record",
+      "section": "3",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "s",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "o-1",
+            "source": "svc://shop",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "n": 1
+            },
+            "topic": "orders.created"
+          }
+        ]
+      },
+      "expect": {
+        "delivered": [
+          [
+            "s"
+          ],
+          [],
+          []
+        ],
+        "queued": {
+          "s": 1
+        },
+        "duplicates": [
+          {
+            "envelope_id": "o-1",
+            "payload_differs": false
+          },
+          {
+            "envelope_id": "o-1",
+            "payload_differs": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a top-level field: removed, masked, kept; no clearance is pii:none",
+      "section": "6.8",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "none",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:none"
+          },
+          {
+            "subscriber": "masked",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:masked"
+          },
+          {
+            "subscriber": "full",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:full"
+          },
+          {
+            "subscriber": "default",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "c-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "o-77",
+            "email": "ana@example.com",
+            "amount": 42.5
+          },
+          "topic": "orders.created",
+          "labels": {
+            "pii": [
+              "email"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "deliveries": {
+          "none": {
+            "order": "o-77",
+            "amount": 42.5
+          },
+          "masked": {
+            "order": "o-77",
+            "email": "xxx@xxxxxxx.xxx",
+            "amount": 42.5
+          },
+          "full": {
+            "order": "o-77",
+            "email": "ana@example.com",
+            "amount": 42.5
+          },
+          "default": {
+            "order": "o-77",
+            "amount": 42.5
+          }
+        }
+      }
+    },
+    {
+      "name": "nested paths and arrays",
+      "section": "6.8",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "none",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:none"
+          },
+          {
+            "subscriber": "masked",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:masked"
+          },
+          {
+            "subscriber": "full",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:full"
+          },
+          {
+            "subscriber": "default",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "c-2",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "customer": {
+              "name": "Ana López",
+              "email": "ana@example.com",
+              "vip": true
+            },
+            "items": [
+              {
+                "sku": "A1",
+                "card_last4": "4242"
+              },
+              {
+                "sku": "B2",
+                "card_last4": "0005"
+              }
+            ],
+            "total": 99.9
+          },
+          "topic": "orders.created",
+          "labels": {
+            "pii": [
+              "customer.name",
+              "customer.vip",
+              "items.card_last4"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "deliveries": {
+          "none": {
+            "customer": {
+              "email": "ana@example.com"
+            },
+            "items": [
+              {
+                "sku": "A1"
+              },
+              {
+                "sku": "B2"
+              }
+            ],
+            "total": 99.9
+          },
+          "masked": {
+            "customer": {
+              "name": "Xxx Xxxxx",
+              "email": "ana@example.com",
+              "vip": false
+            },
+            "items": [
+              {
+                "sku": "A1",
+                "card_last4": "9999"
+              },
+              {
+                "sku": "B2",
+                "card_last4": "9999"
+              }
+            ],
+            "total": 99.9
+          },
+          "full": {
+            "customer": {
+              "name": "Ana López",
+              "email": "ana@example.com",
+              "vip": true
+            },
+            "items": [
+              {
+                "sku": "A1",
+                "card_last4": "4242"
+              },
+              {
+                "sku": "B2",
+                "card_last4": "0005"
+              }
+            ],
+            "total": 99.9
+          },
+          "default": {
+            "customer": {
+              "email": "ana@example.com"
+            },
+            "items": [
+              {
+                "sku": "A1"
+              },
+              {
+                "sku": "B2"
+              }
+            ],
+            "total": 99.9
+          }
+        }
+      }
+    },
+    {
+      "name": "objects, numbers and null are masked by type; a missing path is ignored",
+      "section": "6.8",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "none",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:none"
+          },
+          {
+            "subscriber": "masked",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:masked"
+          },
+          {
+            "subscriber": "full",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "clearance": "pii:full"
+          },
+          {
+            "subscriber": "default",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "c-3",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "patient": {
+              "id": "P-001",
+              "dob": "1990-04-12"
+            },
+            "weight_kg": 71.5,
+            "note": null
+          },
+          "topic": "orders.created",
+          "labels": {
+            "pii": [
+              "patient",
+              "weight_kg",
+              "note",
+              "missing.field"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "deliveries": {
+          "none": {},
+          "default": {},
+          "full": {
+            "patient": {
+              "id": "P-001",
+              "dob": "1990-04-12"
+            },
+            "weight_kg": 71.5,
+            "note": null
+          },
+          "masked": {
+            "patient": {
+              "id": "X-999",
+              "dob": "9999-99-99"
+            },
+            "weight_kg": 0,
+            "note": null
+          }
+        }
+      }
+    },
+    {
+      "name": "route records for deliveries and for unsure subscriptions only",
+      "section": "8",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "a",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            }
+          },
+          {
+            "subscriber": "b",
+            "match": {
+              "topics": [
+                "payments.*"
+              ]
+            }
+          },
+          {
+            "subscriber": "c",
+            "match": {
+              "intent": "orders that look fraudulent"
+            }
+          },
+          {
+            "subscriber": "d",
+            "match": {
+              "topics": [
+                "payments.*"
+              ],
+              "intent": "refund requests"
+            }
+          },
+          {
+            "subscriber": "e",
+            "match": {
+              "topics": [
+                "orders.*"
+              ],
+              "intent": "big orders",
+              "mode": "any"
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "r-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "o-9"
+          },
+          "topic": "orders.created",
+          "hints": {
+            "strict": true
+          }
+        }
+      },
+      "expect": {
+        "route_outcomes": {
+          "a": "delivered",
+          "c": "not_delivered",
+          "e": "delivered"
+        },
+        "input_hash": "sha256:c705a9df1a28c3dc55ce7c7a021d11f0fab7d8c24f2991fa34a7402a360117fb",
+        "records_valid": true,
+        "explain_finds_every_record": true
+      }
+    },
+    {
+      "name": "input_hash leaves out osa",
+      "section": "8",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "a",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "r-2",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "orders.created",
+          "osa": {
+            "summary": "written by the publisher"
+          }
+        }
+      },
+      "expect": {
+        "route_outcomes": {
+          "a": "delivered"
+        },
+        "input_hash": "sha256:76c848615ffcf6ae6e0b623844e6c2da2237ff175070dc0678e96cb70391c032",
+        "records_valid": true
+      }
+    },
+    {
+      "name": "an invalid envelope gets one drop record",
+      "section": "8",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "a",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "r-3",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "orders.created"
+        }
+      },
+      "expect": {
+        "actions": [
+          "drop"
+        ],
+        "drop_outcome": "dlq",
+        "dlq_class": "schema_mismatch",
+        "route_outcomes": {},
+        "records_valid": true
+      }
+    },
+    {
+      "name": "data that fits the contract is delivered without a model call",
+      "section": "6.2",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "billing",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "contract": {
+              "schema": "schemas://order_v2"
+            },
+            "clearance": "pii:none"
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "m-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order_id": "o-1",
+            "amount": 12.5
+          },
+          "topic": "orders.created"
+        },
+        "model": {}
+      },
+      "expect": {
+        "delivered": true,
+        "delivered_data": {
+          "order_id": "o-1",
+          "amount": 12.5
+        },
+        "transform_calls": 0
+      }
+    },
+    {
+      "name": "the model transforms the subscriber's redacted view",
+      "section": "6.2",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "billing",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "contract": {
+              "schema": "schemas://order_v2"
+            },
+            "clearance": "pii:none"
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "m-2",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "id": "o-2",
+            "total_cents": 1250,
+            "email": "ana@example.com"
+          },
+          "topic": "orders.created",
+          "labels": {
+            "pii": [
+              "email"
+            ]
+          },
+          "hints": {
+            "strict": false
+          }
+        },
+        "model": {
+          "transform": [
+            {
+              "order_id": "o-2",
+              "amount": 12.5
+            }
+          ]
+        }
+      },
+      "expect": {
+        "delivered": true,
+        "delivered_data": {
+          "order_id": "o-2",
+          "amount": 12.5
+        },
+        "transform_calls": 1,
+        "transform_inputs": [
+          {
+            "id": "o-2",
+            "total_cents": 1250
+          }
+        ],
+        "transform_outcomes": [
+          "valid"
+        ]
+      }
+    },
+    {
+      "name": "a transform that does not fit goes to the DLQ",
+      "section": "6.2",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "billing",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "contract": {
+              "schema": "schemas://order_v2"
+            },
+            "clearance": "pii:none"
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "m-3",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "id": "o-3"
+          },
+          "topic": "orders.created",
+          "hints": {
+            "strict": false
+          }
+        },
+        "model": {
+          "transform": [
+            {
+              "order_id": "o-3"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "delivered": false,
+        "transform_calls": 1,
+        "transform_outcomes": [
+          "invalid"
+        ],
+        "dlq_class": "schema_mismatch"
+      }
+    },
+    {
+      "name": "a strict envelope is never sent to a model",
+      "section": "6.2",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "billing",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "contract": {
+              "schema": "schemas://order_v2"
+            },
+            "clearance": "pii:none"
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "m-4",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "id": "o-4"
+          },
+          "topic": "orders.created",
+          "hints": {
+            "strict": true
+          }
+        },
+        "model": {
+          "transform": [
+            {
+              "order_id": "o-4",
+              "amount": 1
+            }
+          ],
+          "repair": [
+            {
+              "order_id": "o-4",
+              "amount": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "delivered": false,
+        "transform_calls": 0,
+        "repair_calls": 0,
+        "dlq_class": "schema_mismatch",
+        "repairable": false,
+        "dlq_status": "open"
+      }
+    },
+    {
+      "name": "a strict envelope that fits is delivered unchanged",
+      "section": "6.2",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "billing",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "contract": {
+              "schema": "schemas://order_v2"
+            },
+            "clearance": "pii:none"
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "m-5",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order_id": "o-5",
+            "amount": 3
+          },
+          "topic": "orders.created",
+          "hints": {
+            "strict": true
+          }
+        },
+        "model": {
+          "transform": [
+            {
+              "order_id": "x",
+              "amount": 0
+            }
+          ]
+        }
+      },
+      "expect": {
+        "delivered": true,
+        "delivered_data": {
+          "order_id": "o-5",
+          "amount": 3
+        },
+        "transform_calls": 0
+      }
+    },
+    {
+      "name": "a content envelope without hints.strict is strict, so not transformed",
+      "section": "6.2",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "billing",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "contract": {
+              "schema": "schemas://order_v2"
+            },
+            "clearance": "pii:none"
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "m-6",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "id": "o-6"
+          },
+          "topic": "orders.created",
+          "labels": {
+            "sensitivity": "content"
+          }
+        },
+        "model": {
+          "transform": [
+            {
+              "order_id": "o-6",
+              "amount": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "delivered": false,
+        "transform_calls": 0,
+        "dlq_class": "schema_mismatch",
+        "repairable": false
+      }
+    },
+    {
+      "name": "one automatic repair that fits is delivered as a repair",
+      "section": "6.5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "billing",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "contract": {
+              "schema": "schemas://order_v2"
+            },
+            "clearance": "pii:none"
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "q-1",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order_id": "o-7",
+            "amount": "12.50",
+            "email": "a@b.co"
+          },
+          "topic": "orders.created",
+          "labels": {
+            "pii": [
+              "email"
+            ]
+          },
+          "hints": {
+            "strict": false
+          }
+        },
+        "model": {
+          "transform": [
+            {
+              "order_id": "o-7",
+              "amount": "12.50"
+            }
+          ],
+          "repair": [
+            {
+              "order_id": "o-7",
+              "amount": 12.5
+            }
+          ]
+        }
+      },
+      "expect": {
+        "delivered": true,
+        "delivered_data": {
+          "order_id": "o-7",
+          "amount": 12.5
+        },
+        "osa_kind": "repair",
+        "repair_calls": 1,
+        "repair_inputs": [
+          {
+            "order_id": "o-7",
+            "amount": "12.50"
+          }
+        ],
+        "repair_outcomes": [
+          "repaired"
+        ],
+        "dlq_status": "repaired"
+      }
+    },
+    {
+      "name": "a repair that does not fit is not retried",
+      "section": "6.5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "billing",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "contract": {
+              "schema": "schemas://order_v2"
+            },
+            "clearance": "pii:none"
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "q-2",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order_id": "o-8",
+            "amount": "x"
+          },
+          "topic": "orders.created",
+          "hints": {
+            "strict": false
+          }
+        },
+        "model": {
+          "transform": [
+            {
+              "order_id": "o-8"
+            }
+          ],
+          "repair": [
+            {
+              "order_id": "o-8"
+            },
+            {
+              "order_id": "o-8",
+              "amount": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "delivered": false,
+        "repair_calls": 1,
+        "repair_outcomes": [
+          "failed"
+        ],
+        "dlq_status": "open"
+      }
+    },
+    {
+      "name": "a secret envelope is never repaired",
+      "section": "6.5",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "billing",
+            "match": {
+              "topics": [
+                "orders.*"
+              ]
+            },
+            "contract": {
+              "schema": "schemas://order_v2"
+            },
+            "clearance": "pii:none"
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "q-3",
+          "source": "svc://shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order_id": "o-9"
+          },
+          "topic": "orders.created",
+          "labels": {
+            "sensitivity": "secret"
+          }
+        },
+        "model": {
+          "transform": [
+            {
+              "order_id": "o-9",
+              "amount": 1
+            }
+          ],
+          "repair": [
+            {
+              "order_id": "o-9",
+              "amount": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "delivered": false,
+        "transform_calls": 0,
+        "repair_calls": 0,
+        "repairable": false,
+        "dlq_status": "open"
+      }
+    },
+    {
+      "name": "items in one window become one digest",
+      "section": "6.4",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "ops",
+            "match": {
+              "topics": [
+                "alerts.*"
+              ]
+            },
+            "delivery": {
+              "mode": "digest",
+              "digest_window": "5m"
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "a1",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "text": "disk a1"
+            },
+            "topic": "alerts.disk",
+            "hints": {
+              "strict": false
+            },
+            "labels": {
+              "sensitivity": "metadata"
+            }
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "a2",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:01:00Z",
+            "data": {
+              "text": "disk a2"
+            },
+            "topic": "alerts.disk",
+            "hints": {
+              "strict": false
+            },
+            "labels": {
+              "sensitivity": "metadata"
+            }
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "a3",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:02:00Z",
+            "data": {
+              "text": "disk a3"
+            },
+            "topic": "alerts.disk",
+            "hints": {
+              "strict": false
+            },
+            "labels": {
+              "sensitivity": "metadata"
+            }
+          }
+        ],
+        "flush_at": "2026-12-05T10:05:00Z",
+        "model": {
+          "summarize": [
+            {
+              "summary": "Disk alerts on db-1",
+              "highlights": [
+                "a1"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "digests": [
+          {
+            "covers": [
+              "a1",
+              "a2",
+              "a3"
+            ],
+            "summary": "Disk alerts on db-1",
+            "window": "5m"
+          }
+        ],
+        "individual": [],
+        "summarize_calls": 1,
+        "summarizer_inputs": [
+          [
+            "a1",
+            "a2",
+            "a3"
+          ]
+        ],
+        "digest_sensitivity": [
+          "metadata"
+        ]
+      }
+    },
+    {
+      "name": "strict and secret envelopes are delivered on their own",
+      "section": "6.4",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "ops",
+            "match": {
+              "topics": [
+                "alerts.*"
+              ]
+            },
+            "delivery": {
+              "mode": "digest",
+              "digest_window": "5m"
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "a1",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "text": "disk a1"
+            },
+            "topic": "alerts.disk",
+            "hints": {
+              "strict": false
+            },
+            "labels": {
+              "sensitivity": "metadata"
+            }
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "s1",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:01:00Z",
+            "data": {
+              "text": "disk s1"
+            },
+            "topic": "alerts.disk",
+            "labels": {
+              "sensitivity": "secret"
+            },
+            "hints": {
+              "strict": false
+            }
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "c1",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:02:00Z",
+            "data": {
+              "text": "disk c1"
+            },
+            "topic": "alerts.disk",
+            "labels": {
+              "sensitivity": "content"
+            },
+            "hints": {}
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "a2",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:03:00Z",
+            "data": {
+              "text": "disk a2"
+            },
+            "topic": "alerts.disk",
+            "hints": {
+              "strict": true
+            },
+            "labels": {
+              "sensitivity": "metadata"
+            }
+          }
+        ],
+        "flush_at": "2026-12-05T10:05:00Z",
+        "model": {
+          "summarize": [
+            {
+              "summary": "Disk alerts on db-1",
+              "highlights": [
+                "a1"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "digests": [
+          {
+            "covers": [
+              "a1"
+            ],
+            "summary": "Disk alerts on db-1",
+            "window": "5m"
+          }
+        ],
+        "individual": [
+          "s1",
+          "c1",
+          "a2"
+        ],
+        "summarize_calls": 1,
+        "summarizer_inputs": [
+          [
+            "a1"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "no digest and no model call when every item is strict",
+      "section": "6.4",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "ops",
+            "match": {
+              "topics": [
+                "alerts.*"
+              ]
+            },
+            "delivery": {
+              "mode": "digest",
+              "digest_window": "5m"
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "a1",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "text": "disk a1"
+            },
+            "topic": "alerts.disk",
+            "hints": {
+              "strict": true
+            },
+            "labels": {
+              "sensitivity": "metadata"
+            }
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "a2",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:01:00Z",
+            "data": {
+              "text": "disk a2"
+            },
+            "topic": "alerts.disk",
+            "hints": {
+              "strict": true
+            },
+            "labels": {
+              "sensitivity": "metadata"
+            }
+          }
+        ],
+        "flush_at": "2026-12-05T10:05:00Z",
+        "model": {
+          "summarize": [
+            {
+              "summary": "Disk alerts on db-1",
+              "highlights": [
+                "a1"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "digests": [],
+        "individual": [
+          "a1",
+          "a2"
+        ],
+        "summarize_calls": 0
+      }
+    },
+    {
+      "name": "a window closes digest_window after its first item",
+      "section": "6.4",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "ops",
+            "match": {
+              "topics": [
+                "alerts.*"
+              ]
+            },
+            "delivery": {
+              "mode": "digest",
+              "digest_window": "5m"
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "a1",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "text": "disk a1"
+            },
+            "topic": "alerts.disk",
+            "hints": {
+              "strict": false
+            },
+            "labels": {
+              "sensitivity": "metadata"
+            }
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "a2",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:03:00Z",
+            "data": {
+              "text": "disk a2"
+            },
+            "topic": "alerts.disk",
+            "hints": {
+              "strict": false
+            },
+            "labels": {
+              "sensitivity": "metadata"
+            }
+          }
+        ],
+        "flush_at": "2026-12-05T10:04:59Z",
+        "model": {
+          "summarize": [
+            {
+              "summary": "Disk alerts on db-1",
+              "highlights": [
+                "a1"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "digests": [],
+        "individual": [],
+        "summarize_calls": 0
+      }
+    },
+    {
+      "name": "a digest is labelled with the highest level it covers",
+      "section": "6.4",
+      "given": {
+        "subscriptions": [
+          {
+            "subscriber": "ops",
+            "match": {
+              "topics": [
+                "alerts.*"
+              ]
+            },
+            "delivery": {
+              "mode": "digest",
+              "digest_window": "5m"
+            },
+            "clearance": "pii:full"
+          }
+        ],
+        "publish": [
+          {
+            "spec": "osa/0.9",
+            "id": "a1",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:00:00Z",
+            "data": {
+              "text": "disk a1"
+            },
+            "topic": "alerts.disk",
+            "hints": {
+              "strict": false
+            },
+            "labels": {
+              "sensitivity": "metadata"
+            }
+          },
+          {
+            "spec": "osa/0.9",
+            "id": "c1",
+            "source": "device://db-1",
+            "time": "2026-12-05T10:01:00Z",
+            "data": {
+              "text": "disk c1"
+            },
+            "topic": "alerts.disk",
+            "labels": {
+              "sensitivity": "content"
+            },
+            "hints": {
+              "strict": false
+            }
+          }
+        ],
+        "flush_at": "2026-12-05T10:05:00Z",
+        "model": {
+          "summarize": [
+            {
+              "summary": "Disk alerts on db-1",
+              "highlights": [
+                "a1"
+              ]
+            }
+          ]
+        }
+      },
+      "expect": {
+        "digests": [
+          {
+            "covers": [
+              "a1",
+              "c1"
+            ],
+            "summary": "Disk alerts on db-1",
+            "window": "5m"
+          }
+        ],
+        "digest_sensitivity": [
+          "content"
+        ]
+      }
+    },
+    {
+      "name": "an envelope reaches only its own tenant",
+      "section": "16.1",
+      "given": {
+        "tenants": {
+          "tenants": [
+            {
+              "tenant": "acme",
+              "publishers": [
+                "svc://acme-*"
+              ],
+              "subscribers": [
+                "acme-*"
+              ],
+              "shares": [
+                {
+                  "topics": [
+                    "status.*"
+                  ],
+                  "tenants": [
+                    "globex"
+                  ]
+                }
+              ]
+            },
+            {
+              "tenant": "globex",
+              "publishers": [
+                "svc://globex-*"
+              ],
+              "subscribers": [
+                "globex-*"
+              ]
+            }
+          ]
+        },
+        "subscriptions": [
+          {
+            "subscriber": "acme-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          },
+          {
+            "subscriber": "globex-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "t-1",
+          "source": "svc://acme-shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "payments.events"
+        }
+      },
+      "expect": {
+        "delivered": [
+          "acme-ops"
+        ],
+        "osa_tenant": "acme",
+        "recorded_subscribers": [
+          "acme-ops"
+        ]
+      }
+    },
+    {
+      "name": "a shared topic reaches the tenants it is shared with",
+      "section": "16.1",
+      "given": {
+        "tenants": {
+          "tenants": [
+            {
+              "tenant": "acme",
+              "publishers": [
+                "svc://acme-*"
+              ],
+              "subscribers": [
+                "acme-*"
+              ],
+              "shares": [
+                {
+                  "topics": [
+                    "status.*"
+                  ],
+                  "tenants": [
+                    "globex"
+                  ]
+                }
+              ]
+            },
+            {
+              "tenant": "globex",
+              "publishers": [
+                "svc://globex-*"
+              ],
+              "subscribers": [
+                "globex-*"
+              ]
+            }
+          ]
+        },
+        "subscriptions": [
+          {
+            "subscriber": "acme-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          },
+          {
+            "subscriber": "globex-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "t-2",
+          "source": "svc://acme-shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "status.api"
+        }
+      },
+      "expect": {
+        "delivered": [
+          "acme-ops",
+          "globex-ops"
+        ],
+        "osa_tenant": "acme"
+      }
+    },
+    {
+      "name": "a share is one-way",
+      "section": "16.1",
+      "given": {
+        "tenants": {
+          "tenants": [
+            {
+              "tenant": "acme",
+              "publishers": [
+                "svc://acme-*"
+              ],
+              "subscribers": [
+                "acme-*"
+              ],
+              "shares": [
+                {
+                  "topics": [
+                    "status.*"
+                  ],
+                  "tenants": [
+                    "globex"
+                  ]
+                }
+              ]
+            },
+            {
+              "tenant": "globex",
+              "publishers": [
+                "svc://globex-*"
+              ],
+              "subscribers": [
+                "globex-*"
+              ]
+            }
+          ]
+        },
+        "subscriptions": [
+          {
+            "subscriber": "acme-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          },
+          {
+            "subscriber": "globex-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "t-3",
+          "source": "svc://globex-app",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "status.api"
+        }
+      },
+      "expect": {
+        "delivered": [
+          "globex-ops"
+        ],
+        "osa_tenant": "globex"
+      }
+    },
+    {
+      "name": "a publisher with no tenant is not routed",
+      "section": "16.1",
+      "given": {
+        "tenants": {
+          "tenants": [
+            {
+              "tenant": "acme",
+              "publishers": [
+                "svc://acme-*"
+              ],
+              "subscribers": [
+                "acme-*"
+              ],
+              "shares": [
+                {
+                  "topics": [
+                    "status.*"
+                  ],
+                  "tenants": [
+                    "globex"
+                  ]
+                }
+              ]
+            },
+            {
+              "tenant": "globex",
+              "publishers": [
+                "svc://globex-*"
+              ],
+              "subscribers": [
+                "globex-*"
+              ]
+            }
+          ]
+        },
+        "subscriptions": [
+          {
+            "subscriber": "acme-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          },
+          {
+            "subscriber": "globex-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "t-4",
+          "source": "svc://other",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "status.api"
+        }
+      },
+      "expect": {
+        "delivered": [],
+        "dlq_class": "policy"
+      }
+    },
+    {
+      "name": "a tenant written by the publisher is ignored",
+      "section": "16.1",
+      "given": {
+        "tenants": {
+          "tenants": [
+            {
+              "tenant": "acme",
+              "publishers": [
+                "svc://acme-*"
+              ],
+              "subscribers": [
+                "acme-*"
+              ],
+              "shares": [
+                {
+                  "topics": [
+                    "status.*"
+                  ],
+                  "tenants": [
+                    "globex"
+                  ]
+                }
+              ]
+            },
+            {
+              "tenant": "globex",
+              "publishers": [
+                "svc://globex-*"
+              ],
+              "subscribers": [
+                "globex-*"
+              ]
+            }
+          ]
+        },
+        "subscriptions": [
+          {
+            "subscriber": "acme-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          },
+          {
+            "subscriber": "globex-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          }
+        ],
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "t-5",
+          "source": "svc://acme-shop",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "n": 1
+          },
+          "topic": "payments.events",
+          "osa": {
+            "tenant": "globex"
+          }
+        }
+      },
+      "expect": {
+        "delivered": [
+          "acme-ops"
+        ],
+        "osa_tenant": "acme"
+      }
+    },
+    {
+      "name": "subscription and tenant scopes, actual usage, isolation and hourly windows",
+      "section": "16.2",
+      "given": {
+        "tenants": {
+          "tenants": [
+            {
+              "tenant": "acme",
+              "subscribers": [
+                "acme-*"
+              ],
+              "budget": {
+                "tokens_per_hour": 1000
+              }
+            },
+            {
+              "tenant": "globex",
+              "subscribers": [
+                "globex-*"
+              ],
+              "budget": {
+                "tokens_per_hour": 500,
+                "on_exhausted": "skip"
+              }
+            }
+          ],
+          "bus_budget": {
+            "tokens_per_hour": 100000
+          }
+        },
+        "subscriptions": [
+          {
+            "subscriber": "acme-fraud",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            },
+            "model_policy": {
+              "budget_tokens_per_hour": 600
+            }
+          },
+          {
+            "subscriber": "acme-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          },
+          {
+            "subscriber": "globex-risk",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          }
+        ],
+        "calls": [
+          {
+            "time": "2026-12-05T10:00:00Z",
+            "estimate": 400,
+            "subscriber": "acme-fraud",
+            "actual": 400
+          },
+          {
+            "time": "2026-12-05T10:05:00Z",
+            "estimate": 300,
+            "subscriber": "acme-fraud"
+          },
+          {
+            "time": "2026-12-05T10:10:00Z",
+            "estimate": 500,
+            "subscriber": "acme-ops",
+            "actual": 550
+          },
+          {
+            "time": "2026-12-05T10:15:00Z",
+            "estimate": 100,
+            "subscriber": "acme-ops"
+          },
+          {
+            "time": "2026-12-05T10:20:00Z",
+            "estimate": 400,
+            "subscriber": "globex-risk",
+            "actual": 400
+          },
+          {
+            "time": "2026-12-05T10:25:00Z",
+            "estimate": 200,
+            "subscriber": "globex-risk"
+          },
+          {
+            "time": "2026-12-05T11:00:00Z",
+            "estimate": 100,
+            "subscriber": "acme-ops",
+            "actual": 100
+          },
+          {
+            "time": "2026-12-05T11:01:00Z",
+            "estimate": 100,
+            "subscriber": "acme-fraud",
+            "actual": 100
+          }
+        ]
+      },
+      "expect": {
+        "results": [
+          {
+            "allowed": true,
+            "budget_scope": null,
+            "fallback": null
+          },
+          {
+            "allowed": false,
+            "budget_scope": "subscription",
+            "fallback": "threshold"
+          },
+          {
+            "allowed": true,
+            "budget_scope": null,
+            "fallback": null
+          },
+          {
+            "allowed": false,
+            "budget_scope": "tenant",
+            "fallback": "threshold"
+          },
+          {
+            "allowed": true,
+            "budget_scope": null,
+            "fallback": null
+          },
+          {
+            "allowed": false,
+            "budget_scope": "tenant",
+            "fallback": "skip"
+          },
+          {
+            "allowed": true,
+            "budget_scope": null,
+            "fallback": null
+          },
+          {
+            "allowed": true,
+            "budget_scope": null,
+            "fallback": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "the bus scope is shared, and the first exhausted scope is reported",
+      "section": "16.2",
+      "given": {
+        "tenants": {
+          "tenants": [
+            {
+              "tenant": "acme",
+              "subscribers": [
+                "acme-*"
+              ],
+              "budget": {
+                "tokens_per_hour": 800
+              }
+            },
+            {
+              "tenant": "globex",
+              "subscribers": [
+                "globex-*"
+              ],
+              "budget": {
+                "tokens_per_hour": 800
+              }
+            }
+          ],
+          "bus_budget": {
+            "tokens_per_hour": 1000
+          }
+        },
+        "subscriptions": [
+          {
+            "subscriber": "acme-fraud",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            },
+            "model_policy": {
+              "budget_tokens_per_hour": 600
+            }
+          },
+          {
+            "subscriber": "acme-ops",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          },
+          {
+            "subscriber": "globex-risk",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            }
+          }
+        ],
+        "calls": [
+          {
+            "time": "2026-12-05T10:00:00Z",
+            "estimate": 800,
+            "subscriber": "acme-ops",
+            "actual": 800
+          },
+          {
+            "time": "2026-12-05T10:10:00Z",
+            "estimate": 300,
+            "subscriber": "globex-risk"
+          },
+          {
+            "time": "2026-12-05T10:20:00Z",
+            "estimate": 50,
+            "subscriber": "acme-ops"
+          }
+        ]
+      },
+      "expect": {
+        "results": [
+          {
+            "allowed": true,
+            "budget_scope": null,
+            "fallback": null
+          },
+          {
+            "allowed": false,
+            "budget_scope": "bus",
+            "fallback": "threshold"
+          },
+          {
+            "allowed": false,
+            "budget_scope": "tenant",
+            "fallback": "threshold"
+          }
+        ]
+      }
+    },
+    {
+      "name": "daily budgets, work charged to a tenant alone, and a subscription that fails closed",
+      "section": "16.2",
+      "given": {
+        "tenants": {
+          "tenants": [
+            {
+              "tenant": "acme",
+              "subscribers": [
+                "acme-*"
+              ],
+              "budget": {
+                "tokens_per_day": 1000
+              }
+            }
+          ]
+        },
+        "subscriptions": [
+          {
+            "subscriber": "acme-fraud",
+            "match": {
+              "topics": [
+                "*"
+              ]
+            },
+            "model_policy": {
+              "budget_tokens_per_hour": 10000,
+              "on_budget_exhausted": "skip"
+            }
+          }
+        ],
+        "calls": [
+          {
+            "time": "2026-12-05T23:00:00Z",
+            "estimate": 900,
+            "subscriber": "acme-fraud",
+            "actual": 900
+          },
+          {
+            "time": "2026-12-05T23:30:00Z",
+            "estimate": 200,
+            "tenant": "acme"
+          },
+          {
+            "time": "2026-12-05T23:40:00Z",
+            "estimate": 200,
+            "subscriber": "acme-fraud"
+          },
+          {
+            "time": "2026-12-06T00:10:00Z",
+            "estimate": 200,
+            "actual": 200,
+            "subscriber": "acme-fraud"
+          }
+        ]
+      },
+      "expect": {
+        "results": [
+          {
+            "allowed": true,
+            "budget_scope": null,
+            "fallback": null
+          },
+          {
+            "allowed": false,
+            "budget_scope": "tenant",
+            "fallback": "threshold"
+          },
+          {
+            "allowed": false,
+            "budget_scope": "tenant",
+            "fallback": "skip"
+          },
+          {
+            "allowed": true,
+            "budget_scope": null,
+            "fallback": null
+          }
+        ]
+      }
+    }
+  ]
+}
