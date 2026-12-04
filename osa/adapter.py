@@ -1,4 +1,4 @@
-"""Conformance adapter for the reference bus (osa.bus): answers the runner's requests on stdin/stdout.
+"""Conformance adapter for the built-in minimal bus (osa.bus): answers the runner's requests on stdin/stdout.
 
     python -m osa.adapter        # one JSON request per line in, one JSON response per line out
 
@@ -308,7 +308,7 @@ def handle(request: dict) -> dict:
         return {"observed": binding(given["given"])}
     if request["fixture"] == "envelopes_v0_9" and feature in V0_9:
         return {"observed": V0_9[feature](fixture, given["given"])}
-    return {"unsupported": f"feature {feature!r} is not offered by the reference bus"}
+    return {"unsupported": f"feature {feature!r} is not offered by the built-in minimal bus"}
 
 
 def answer(request: dict) -> dict:

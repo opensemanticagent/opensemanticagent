@@ -16,8 +16,11 @@ Open Semantic Agent was created by **Sangamesh Hiremath** (GitHub: `sangameshh`)
   - **Breaking changes**, and every normative change once the early stage ends: the pull request stays open for comment for at least **14 days**, then is accepted by maintainer consensus.
   - The founder breaks ties until there are three or more maintainers.
 
+## Feature freeze before 1.0
+0.9 is the 1.0 candidate (SPEC §12). Until 1.0, pull requests that add a feature to the spec are not merged; they are kept as proposals in `proposals/` for 1.1 or later. Clarifications and fixes are merged as before. An issue that must be settled before 1.0 is labelled `spec` and `1.0-blocker`.
+
 ## Path to neutral governance
-1. Once there are three or more independent implementations (`IMPLEMENTATIONS.md`), form a steering group of at least three maintainers from different organizations.
+1. Once there are three or more independent implementations (`IMPLEMENTATIONS.md` defines independent), form a steering group of at least three maintainers from different organizations. Invitations go first to the authors of those implementations. The steering group approves the 1.0 release, and from then on decides normative changes by consensus under the 14-day rule above.
 2. Consider a standards or foundation home (for example a W3C Community Group or the Linux Foundation) once adoption justifies it.
 
 ## Licensing of contributions

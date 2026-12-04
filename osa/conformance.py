@@ -4,7 +4,7 @@ An implementation takes part through an adapter: a program that reads one JSON r
 one JSON response per line on stdout (conformance/PROTOCOL.md). The runner starts it, asks what it offers, and runs
 every case that applies:
 
-    osa-conformance                                   # the reference bus (osa.adapter)
+    osa-conformance                                   # the built-in minimal bus (osa.adapter)
     osa-conformance --impl "node my-bus/adapter.js"   # your implementation
     osa-conformance --impl "..." --json report.json
 
@@ -292,7 +292,7 @@ def format_report(report: Report, verbose=False) -> str:
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="osa-conformance", description=__doc__.split("\n\n")[0])
-    p.add_argument("--impl", help="command that starts the implementation's adapter (default: the reference bus)")
+    p.add_argument("--impl", help="command that starts the implementation's adapter (default: the built-in minimal bus)")
     p.add_argument("--fixture", action="append", help="run only this fixture (repeatable)")
     p.add_argument("--json", metavar="FILE", help="also write the report as JSON ('-' for stdout)")
     p.add_argument("-v", "--verbose", action="store_true")

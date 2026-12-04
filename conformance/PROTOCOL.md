@@ -4,7 +4,7 @@ The conformance runner (`osa-conformance`, in the `open-semantic-agent` package)
 
 ```bash
 pip install "open-semantic-agent[signatures]"
-osa-conformance                                  # the reference bus
+osa-conformance                                  # the built-in minimal bus
 osa-conformance --impl "node my-bus/adapter.js"  # your implementation
 osa-conformance --impl "..." --json report.json  # also write a JSON report
 osa-conformance --fixture envelopes_v0_8         # one fixture
@@ -14,7 +14,7 @@ The exit status is 0 when the implementation passes at its claimed level, and 1 
 
 ## The adapter
 
-An implementation takes part through an **adapter**: a program that reads one JSON request per line on stdin and writes one JSON response per line on stdout, in order. It can drive the implementation in any way it likes (in process, over the network, through its MCP server). `osa/adapter.py` is the adapter for the reference bus and can be used as a model.
+An implementation takes part through an **adapter**: a program that reads one JSON request per line on stdin and writes one JSON response per line on stdout, in order. It can drive the implementation in any way it likes (in process, over the network, through its MCP server). `osa/adapter.py` is the adapter for the built-in minimal bus and can be used as a model.
 
 An adapter that cannot answer a request writes `{"error": "..."}`. The runner records that case as a failure and goes on.
 

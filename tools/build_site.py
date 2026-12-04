@@ -75,7 +75,7 @@ def shell(depth, title, body_html, description):
             f'<link rel="icon" href="{up}favicon.svg" type="image/svg+xml"><style>{CSS}</style></head><body>'
             f'<header><div class="in"><a class="brand" href="{up or "./"}">{LOGO.format(s=28)}Open Semantic Agent</a>'
             f'<nav>{nav}</nav></div></header><main>{body_html}</main>'
-            f'<footer>Open Semantic Agent spec {SPEC_VERSION} (draft) · Apache-2.0 · <a href="{REPO}">Source</a></footer>'
+            f'<footer>Open Semantic Agent spec {SPEC_VERSION} (draft, 1.0 candidate) · Apache-2.0 · <a href="{REPO}">Source</a></footer>'
             f'</body></html>\n')
 
 
@@ -122,7 +122,7 @@ vectors let you check an implementation against it.</p>
 
 <h2 id="read">Read</h2>
 <ul>
-<li><a href="spec/">Specification {spec}</a> (draft)</li>
+<li><a href="spec/">Specification {spec}</a> (draft, 1.0 candidate)</li>
 <li>JSON Schemas: <a href="schemas/envelope.schema.json">envelope</a>, <a href="schemas/subscription.schema.json">subscription</a>,
 <a href="schemas/audit.schema.json">audit</a>, <a href="schemas/stream.schema.json">stream</a>,
 <a href="schemas/metrics.schema.json">metrics</a>, <a href="schemas/alert.schema.json">alert</a>,

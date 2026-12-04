@@ -1,6 +1,6 @@
 # Open Semantic Agent (OSA) Specification
 
-**Version:** 0.9 (draft) · **Status:** RFC · **License:** Apache-2.0 · **Website:** https://opensemanticagent.org
+**Version:** 0.9 (draft) · **Status:** 1.0 candidate, feature freeze (§12) · **License:** Apache-2.0 · **Website:** https://opensemanticagent.org
 
 The key words MUST, SHOULD and MAY are used as in RFC 2119.
 
@@ -779,6 +779,15 @@ The conformance fixtures (`conformance/fixtures/`) publish fixed envelopes, mani
 ## 12. Versioning
 
 `spec` in the envelope follows `osa/<major>.<minor>`. A minor version only adds features. A major version may break compatibility and requires a migration note.
+
+**Feature freeze (0.9 to 1.0).** 0.9 is the candidate for 1.0. Until 1.0 the spec takes no new features: only clarifications and fixes for problems that implementations or reviewers report, each with a fixture where the rule has a deterministic outcome. 1.0 is 0.9 with those fixes, released once the criteria in `ROADMAP.md` are met. A 1.0 implementation MUST accept `osa/0.1` to `osa/1.0` envelopes.
+
+**Stability from 1.0.** Within 1.x:
+- Every envelope, manifest, audit record and other document valid under 1.0 stays valid, with the same meaning.
+- A field, value, tool or section is never removed or given a new meaning. It may be marked deprecated, and stays until the next major version.
+- A fixture's expected outcome changes only when it contradicts the spec text, and that change is listed under the version that makes it.
+- New features are OPTIONAL when they arrive. A later minor version may make one required at a level only with a migration note and at least 6 months' notice.
+- Conformance levels L0, L1 and L2 keep their meaning: an implementation that passes a level under 1.0 still passes it under 1.x, unless it relied on behaviour the spec text contradicts.
 
 ### Changes in 0.9
 All additive. Where earlier versions left a rule open, 0.9 fixes it (marked *clarified*); implementations that read the rule another way need to change. Implementations MUST accept `osa/0.1` to `osa/0.9` envelopes.
