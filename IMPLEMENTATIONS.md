@@ -1,6 +1,6 @@
 # Implementations
 
-Implementations of the Open Semantic Agent spec. Add yours with a pull request: name, language, the conformance level it claims (SPEC §10: L0 Classic, L1 Semantic, L2 Agentic, or L1 (runtime: edge) for an on-device library), and a link. Include fixture results if you have them.
+Implementations of the Open Semantic Agent spec. Add yours with a pull request: name, language, the conformance level it claims (SPEC §10: L0 Classic, L1 Semantic, L2 Agentic, or L1 (runtime: edge) for an on-device library), and a link. Include your conformance report: `osa-conformance --impl "<your adapter>" --json report.json` (see `conformance/PROTOCOL.md`).
 
 | Name | Language | Level | Link |
 |---|---|---|---|
@@ -10,3 +10,5 @@ Implementations of the Open Semantic Agent spec. Add yours with a pull request: 
 | Name | What it does | Link |
 |---|---|---|
 | `open-semantic-agent` | MCP server: read the spec, get the schemas and fixtures, validate documents | https://pypi.org/project/open-semantic-agent/ |
+| `osa-conformance` | Conformance runner: runs an implementation against the fixtures through an adapter and reports per feature and level | `conformance/PROTOCOL.md` |
+| Reference bus (`osa/bus.py`) | An in-memory L0 bus to read next to the spec; passes L0 with label checks, signatures and the audit chain. Maintained with the spec, so it does not count as an independent implementation | `osa/bus.py` |

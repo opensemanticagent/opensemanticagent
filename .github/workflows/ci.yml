@@ -37,6 +37,8 @@ jobs:
           python -m build --wheel
           pip install dist/*.whl
           cd /tmp && printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"osa_get_section","arguments":{"section":"6.3"}}}' | open-semantic-agent | grep -q "Semantic dedupe"
+      - name: The built wheel's reference bus passes the conformance runner
+        run: cd /tmp && osa-conformance
   lint:
     runs-on: ubuntu-latest
     steps:
