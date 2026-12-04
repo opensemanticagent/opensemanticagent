@@ -36,27 +36,27 @@ Tools, all read-only: `osa_list_sections`, `osa_get_section`, `osa_search_spec`,
 
 ## Test an implementation
 
-The package also has a conformance runner and a small reference bus. The runner starts your implementation through an adapter (one JSON request per line on stdin, one response per line on stdout; see [`conformance/PROTOCOL.md`](conformance/PROTOCOL.md)), runs every fixture that applies, and reports what passes for the level you claim:
+The package also has a conformance runner and a small built-in bus. The runner starts your implementation through an adapter (one JSON request per line on stdin, one response per line on stdout; see [`conformance/PROTOCOL.md`](conformance/PROTOCOL.md)), runs every fixture that applies, and reports what passes for the level you claim:
 
 ```bash
 pip install "open-semantic-agent[signatures]"
-osa-conformance                                  # the reference bus
+osa-conformance                                  # the built-in minimal bus
 osa-conformance --impl "node my-bus/adapter.js"  # yours
 ```
 
 The fixtures cover every L0 rule with a deterministic outcome (Tier 0 patterns, idempotent publish, clearance and audit records) and the deterministic parts of L2 (schema mediation, digests and DLQ repair, with scripted model answers in place of a model), as well as tenants and budgets and the transport bindings.
 
-The reference bus (`osa/bus.py`) is an in-memory bus written to be read next to the spec: Tier 0 routing, redaction, idempotent publish, label checks, signed envelopes, a signed, hash-chained audit log and tenants, plus mediation, digests and repair when given a model adapter. It has no Tier 1 or Tier 2 and no transport, so it is a reference, not a broker. `osa.bindings` says what to send on Kafka, NATS JetStream, Redis Streams and SQS (Appendix C), and `osa.tenancy` holds the budget ledger (§16.2).
+The reference implementation of OSA is Cortex Bus (Python, L2; see [`IMPLEMENTATIONS.md`](IMPLEMENTATIONS.md)). The minimal bus in this package (`osa/bus.py`) is an in-memory bus written to be read next to the spec: Tier 0 routing, redaction, idempotent publish, label checks, signed envelopes, a signed, hash-chained audit log and tenants, plus mediation, digests and repair when given a model adapter. It has no Tier 1 or Tier 2 and no transport, so it is for reading, not a broker. `osa.bindings` says what to send on Kafka, NATS JetStream, Redis Streams and SQS (Appendix C), and `osa.tenancy` holds the budget ledger (§16.2).
 
 ## What's here
 
 | Path | What it is |
 |---|---|
-| `spec/SPEC.md` | The specification (0.9, draft) |
+| `spec/SPEC.md` | The specification (0.9, draft; the 1.0 candidate, feature-frozen) |
 | `schemas/` | JSON Schemas for the envelope, subscription manifest, audit record and stream messages. Each `$id` resolves on the website. |
 | `conformance/fixtures/` | Test vectors that implementations run against: schema, handling and routing cases |
 | `conformance/PROTOCOL.md` | How the conformance runner talks to an implementation |
-| `osa/`, `tests/` | The MCP server, the conformance runner, the reference bus and their tests. The package bundles the spec, schemas and fixtures. |
+| `osa/`, `tests/` | The MCP server, the conformance runner, the minimal bus and their tests. The package bundles the spec, schemas and fixtures. |
 | `tools/build_site.py`, `docs/` | The website. `pip install markdown && python3 tools/build_site.py` rebuilds `docs/`, which GitHub Pages serves. |
 
 ## Implementations
