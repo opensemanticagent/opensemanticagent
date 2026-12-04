@@ -1,0 +1,543 @@
+{
+  "name": "bindings_v0_9",
+  "spec": "osa/0.9",
+  "description": "OSA 0.9 draft, Appendix C: what a publisher sends for an envelope on Kafka, NATS JetStream, Redis Streams and SQS (destination, key, headers, deduplication key, SQS ids), NATS filter subjects for Tier 0 patterns, and delivery destinations. `prefix`, `layout` and `fifo` default to the binding's defaults (osa., osa., osa:, osa-; per_topic; standard queues).",
+  "handling": [
+    {
+      "name": "deduplication key and common headers",
+      "section": "C",
+      "given": {
+        "binding": "kafka",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "payments.events",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "dedupe_key": "669be3a2ae0e4b073ea48ecf2607320bfa9ea86e415092b96eedd5588e43def2",
+        "headers": {
+          "osa-spec": "osa/0.9",
+          "osa-id": "01JD3Z8K6Q9W2X",
+          "osa-source": "svc://checkout",
+          "osa-topic": "payments.events",
+          "osa-sensitivity": "metadata",
+          "content-type": "application/vnd.osa.envelope+json"
+        },
+        "body_is_envelope": true
+      }
+    },
+    {
+      "name": "kafka: per-topic destination, keyed by subject",
+      "section": "C",
+      "given": {
+        "binding": "kafka",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "payments.events",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa.payments.events",
+        "key": "svc://checkout/order/ord-5521"
+      }
+    },
+    {
+      "name": "kafka: characters outside the topic set become _",
+      "section": "C",
+      "given": {
+        "binding": "kafka",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "agent.cli/session 7.prompt",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa.agent.cli_session_7.prompt"
+      }
+    },
+    {
+      "name": "kafka: no topic, no subject, no labels",
+      "section": "C",
+      "given": {
+        "binding": "kafka",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "source": "svc://checkout",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa._untopiced",
+        "key": "svc://checkout",
+        "headers": {
+          "osa-spec": "osa/0.9",
+          "osa-id": "01JD3Z8K6Q9W2X",
+          "osa-source": "svc://checkout",
+          "content-type": "application/vnd.osa.envelope+json"
+        }
+      }
+    },
+    {
+      "name": "kafka: single layout",
+      "section": "C",
+      "given": {
+        "binding": "kafka",
+        "layout": "single",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "payments.events",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa.envelopes"
+      }
+    },
+    {
+      "name": "kafka: a name over 249 characters is hashed",
+      "section": "C",
+      "given": {
+        "binding": "kafka",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "metrics.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa._h.ab99dad4587394c8a7df7c9e2061002a2986369596e07e2559f7863a49d8c5ec"
+      }
+    },
+    {
+      "name": "kafka: a delivery topic per subscription",
+      "section": "C",
+      "given": {
+        "binding": "kafka",
+        "subscriber": "fraud-agent"
+      },
+      "expect": {
+        "delivery_destination": "osa._deliver.fraud-agent"
+      }
+    },
+    {
+      "name": "kafka: a custom prefix",
+      "section": "C",
+      "given": {
+        "binding": "kafka",
+        "prefix": "prod.osa.",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "payments.events",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "prod.osa.payments.events"
+      }
+    },
+    {
+      "name": "nats: subject and Nats-Msg-Id",
+      "section": "C",
+      "given": {
+        "binding": "nats",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "payments.events",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa.payments.events",
+        "headers": {
+          "osa-spec": "osa/0.9",
+          "osa-id": "01JD3Z8K6Q9W2X",
+          "osa-source": "svc://checkout",
+          "osa-topic": "payments.events",
+          "osa-sensitivity": "metadata",
+          "content-type": "application/vnd.osa.envelope+json",
+          "Nats-Msg-Id": "669be3a2ae0e4b073ea48ecf2607320bfa9ea86e415092b96eedd5588e43def2"
+        }
+      }
+    },
+    {
+      "name": "nats: whitespace, wildcards and empty tokens become _",
+      "section": "C",
+      "given": {
+        "binding": "nats",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "a..b c.*",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa.a._.b_c._"
+      }
+    },
+    {
+      "name": "nats: filter for 'payments.*'",
+      "section": "C",
+      "given": {
+        "binding": "nats",
+        "pattern": "payments.*"
+      },
+      "expect": {
+        "filter": "osa.payments.>"
+      }
+    },
+    {
+      "name": "nats: filter for 'payments.events'",
+      "section": "C",
+      "given": {
+        "binding": "nats",
+        "pattern": "payments.events"
+      },
+      "expect": {
+        "filter": "osa.payments.events"
+      }
+    },
+    {
+      "name": "nats: filter for '*.events'",
+      "section": "C",
+      "given": {
+        "binding": "nats",
+        "pattern": "*.events"
+      },
+      "expect": {
+        "filter": "osa.>"
+      }
+    },
+    {
+      "name": "nats: filter for 'pay?ents.*'",
+      "section": "C",
+      "given": {
+        "binding": "nats",
+        "pattern": "pay?ents.*"
+      },
+      "expect": {
+        "filter": "osa.>"
+      }
+    },
+    {
+      "name": "nats: filter for '*'",
+      "section": "C",
+      "given": {
+        "binding": "nats",
+        "pattern": "*"
+      },
+      "expect": {
+        "filter": "osa.>"
+      }
+    },
+    {
+      "name": "nats: filter for 'a.*.c'",
+      "section": "C",
+      "given": {
+        "binding": "nats",
+        "pattern": "a.*.c"
+      },
+      "expect": {
+        "filter": "osa.>"
+      }
+    },
+    {
+      "name": "redis: stream key and fields",
+      "section": "C",
+      "given": {
+        "binding": "redis",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "payments.events",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa:payments.events",
+        "field_names": [
+          "content-type",
+          "envelope",
+          "osa-id",
+          "osa-sensitivity",
+          "osa-source",
+          "osa-spec",
+          "osa-topic"
+        ],
+        "body_is_envelope": true
+      }
+    },
+    {
+      "name": "redis: keys are not mapped",
+      "section": "C",
+      "given": {
+        "binding": "redis",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "agent.cli/session 7",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa:agent.cli/session 7"
+      }
+    },
+    {
+      "name": "sqs: FIFO ingress with group and deduplication ids",
+      "section": "C",
+      "given": {
+        "binding": "sqs",
+        "fifo": true,
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "payments.events",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa-ingress.fifo",
+        "message_group_id": "svc://checkout/order/ord-5521",
+        "message_deduplication_id": "669be3a2ae0e4b073ea48ecf2607320bfa9ea86e415092b96eedd5588e43def2",
+        "attribute_names": [
+          "content-type",
+          "osa-id",
+          "osa-sensitivity",
+          "osa-source",
+          "osa-spec",
+          "osa-topic"
+        ]
+      }
+    },
+    {
+      "name": "sqs: a standard queue sets neither id",
+      "section": "C",
+      "given": {
+        "binding": "sqs",
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "payments.events",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/ord-5521",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "destination": "osa-ingress",
+        "message_group_id": null,
+        "message_deduplication_id": null
+      }
+    },
+    {
+      "name": "sqs: a group id over 128 characters is hashed",
+      "section": "C",
+      "given": {
+        "binding": "sqs",
+        "fifo": true,
+        "envelope": {
+          "spec": "osa/0.9",
+          "id": "01JD3Z8K6Q9W2X",
+          "topic": "payments.events",
+          "source": "svc://checkout",
+          "subject": "svc://checkout/order/999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+          "time": "2026-12-05T10:00:00Z",
+          "data": {
+            "order": "ord-5521",
+            "email": "ana@example.com"
+          },
+          "labels": {
+            "pii": [
+              "email"
+            ],
+            "sensitivity": "metadata"
+          }
+        }
+      },
+      "expect": {
+        "message_group_id": "8e8f13e7cdb41b3387704a86fef740d0b6524951999be6b1a68c260989ae568a"
+      }
+    },
+    {
+      "name": "sqs: delivery queue names",
+      "section": "C",
+      "given": {
+        "binding": "sqs",
+        "subscriber": "fraud.agent v2"
+      },
+      "expect": {
+        "delivery_destination": "osa-deliver-fraud-agent-v2"
+      }
+    },
+    {
+      "name": "sqs: a queue name over 80 characters is hashed",
+      "section": "C",
+      "given": {
+        "binding": "sqs",
+        "fifo": true,
+        "subscriber": "ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss"
+      },
+      "expect": {
+        "delivery_destination": "osa-h-6ba961e59a02af6f5ece1e5678fb0e26.fifo"
+      }
+    }
+  ]
+}

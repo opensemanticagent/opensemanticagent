@@ -86,6 +86,35 @@
     "budget_fallback": {
       "type": "boolean"
     },
+    "budget_scope": {
+      "enum": [
+        "subscription",
+        "tenant",
+        "bus"
+      ],
+      "description": "The budget that ran out, on a record whose decision it changed (0.9, §16.2)"
+    },
+    "tokens": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Input and output tokens of the model call this record is about, as the model adapter reported them (0.9, §16.2)"
+    },
+    "tenant": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The tenant charged for the decision, or the envelope's tenant when nothing was charged (0.9, §8, §16)"
+    },
+    "payload_differs": {
+      "type": "boolean",
+      "description": "On a duplicate record: the input_hash differs from the original's (0.9, §3, §8)"
+    },
+    "covers": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "On a digest record: the envelope ids the digest covers (0.9, §6.4)"
+    },
     "below_min_confidence": {
       "type": "boolean"
     },

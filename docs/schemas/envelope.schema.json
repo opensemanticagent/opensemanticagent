@@ -141,12 +141,17 @@
             "failed"
           ],
           "description": "Result of the bus's signature check (0.8, §15.2)"
+        },
+        "tenant": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The tenant the bus assigned the envelope to, from how its publisher authenticated (0.9, §16.1)"
         }
       }
     },
     "subject": {
       "type": "string",
-      "description": "What the envelope is about, when not the producer (0.3, §3). A URI such as device://, svc://, agent://, process://, person:// or org:// (0.6)"
+      "description": "What the envelope is about, when not the producer (0.3, §3). A URI such as device://, svc://, agent://, process://, person:// or org:// (0.6), or tenant:// (0.9)"
     },
     "correlation": {
       "type": "object",

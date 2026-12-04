@@ -2,9 +2,11 @@
 
 It implements L0 Classic (§10): envelopes (§3), Tier 0 (§5), redaction and clearance (§6.8) and audit records (§8),
 with idempotent publish (§3), sensitivity handling (§3, 0.3), deterministic label checks (§3, 0.5), signed envelopes
-(§15.2) and a hash-chained, signed audit log (§15.3). It has no Tier 1 or Tier 2: a subscription that needs an
-intent is reported as undecided, never guessed. It is a reference for reading and for the conformance runner, not a
-production broker: no transport, no persistence, one process.
+(§15.2), a hash-chained, signed audit log (§15.3) and tenants (§16.1). Given a model adapter it also runs the L2
+stages that use one per delivery: schema mediation (§6.2), digests (§6.4) and one automatic DLQ repair (§6.5). It
+has no Tier 1 or Tier 2: a subscription that needs an intent is reported as undecided, never guessed. It is a
+reference for reading and for the conformance runner, not a production broker: no transport, no persistence, one
+process. Budgets (§16.2) are in osa.tenancy; this bus does not meter its model calls.
 
     from osa.bus import Bus
     bus = Bus()
@@ -21,10 +23,12 @@ import re
 import time as _time
 from collections import Counter, deque
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from fnmatch import fnmatchcase
+from datetime import datetime, timedelta, timezone
 
-from . import spec
+from jsonschema import Draft202012Validator
+
+from . import SPEC_VERSION, spec
+from .patterns import glob, redact
 from .signing import KeyStore, Signer, jcs, record_hash
 
 SENSITIVITY = ("metadata", "content", "secret")
@@ -38,12 +42,6 @@ METRICS = "application/vnd.osa.metrics+json"
 
 def now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
-
-
-def glob(pattern: str, value: str | None) -> bool:
-    """Tier 0 topic match. The spec says "glob" without defining it; this reads it as a shell glob over the whole
-    topic (`*` and `?` match any characters, dots included; `[...]` is a character class)."""
-    return value is not None and fnmatchcase(value, pattern)
 
 
 def level(name: str | None) -> int:
@@ -120,40 +118,50 @@ def shape_checks(envelope: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Redaction (§6.8)
 
-def _mask(v):
-    """Format-preserving mask: letters become x/X, digits 9; other values are replaced by a fixed marker."""
-    if isinstance(v, str):
-        return "".join("9" if c.isdigit() else ("X" if c.isupper() else "x") if c.isalpha() else c for c in v)
-    if isinstance(v, bool) or v is None:
-        return v
-    if isinstance(v, (int, float)):
-        return 0
-    return "[masked]"
+_DURATION = re.compile(r"^(\d+)([smhd])$")
 
 
-def redact(data, pii: list[str], clearance: str):
-    """Returns (view, changed). Fields are dotted paths into `data`. `pii:none` removes them, `pii:masked` masks them."""
-    if clearance == "pii:full" or not pii:
-        return data, False
-    view = copy.deepcopy(data)
-    for path in pii:
-        parts = path.split(".")
-        parent = view
-        for p in parts[:-1]:
-            parent = parent.get(p) if isinstance(parent, dict) else None
-        if isinstance(parent, dict) and parts[-1] in parent:
-            if clearance == "pii:none":
-                del parent[parts[-1]]
-            else:
-                parent[parts[-1]] = _mask(parent[parts[-1]])
-    # The redaction stage ran over fields the publisher listed. Even when none of them is present at this path, the
-    # bus treats the delivery as changed, so it never forwards a publisher signature over a view it produced (§15.2).
-    return view, True
+def duration(text: str) -> timedelta:
+    m = _DURATION.match(text or "")
+    if not m:
+        raise ValueError(f"not a duration: {text!r} (use 30s, 5m, 1h or 1d)")
+    return timedelta(**{{"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}[m.group(2)]: int(m.group(1))})
 
 
-# ---------------------------------------------------------------------------------------------------------------
+def utc(t: str) -> datetime:
+    return datetime.fromisoformat(t.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def _fits(schema: dict, value) -> bool:
+    return Draft202012Validator(schema).is_valid(value)
+
+
+class ScriptedModel:
+    """A ModelAdapter (§7) that gives fixed answers, in order, per operation, and records what it was given. The
+    conformance fixtures use it in place of a model for the L2 stages (§10). When the answers for an operation run
+    out it answers None: no transform, no summary, no repair proposal."""
+
+    def __init__(self, transform=(), summarize=(), repair=()):
+        self.answers = {"transform": list(transform), "summarize": list(summarize), "repair": list(repair)}
+        self.calls: list[tuple[str, object]] = []
+
+    def _next(self, op, given):
+        self.calls.append((op, copy.deepcopy(given)))
+        return copy.deepcopy(self.answers[op].pop(0)) if self.answers[op] else None
+
+    def transform(self, data, target_schema, contract):
+        return self._next("transform", data)
+
+    def summarize(self, items, style="summary"):
+        return self._next("summarize", items)
+
+    def repair(self, kind, payload, schema):
+        return self._next("repair", payload)
+
+    def meta(self) -> dict:
+        return {"provider": "scripted", "model": "fixture", "version": "1"}
+
 
 @dataclass
 class Handling:
@@ -199,11 +207,17 @@ class Bus:
     require_signature  topic or source patterns where only verified envelopes are routed (§15.2)
     chain              the audit chain id
     clock              callable returning an RFC 3339 time; used for audit times and key validity
+    model              a ModelAdapter (transform, summarize, repair, meta) for §6.2, §6.4 and §6.5; without it the
+                       bus never mediates with a model, never summarises and never proposes repairs
+    contracts          {schema name: JSON Schema} for subscriptions' contract.schema (§6.2)
+    tenancy            osa.tenancy.Tenancy: tenants and shares (§16.1); without it there is one tenant
+    uri                the bus's own URI, the source of the digests it emits (§6.4)
     """
 
     def __init__(self, *, keystore: KeyStore | None = None, signer: Signer | None = None,
                  sign_every_record: bool = False, checkpoint_every: int = 1000, checkpoint_seconds: float = 60,
-                 floors=(), require_signature=(), chain: str = "bus/a", clock=now, history_size: int = 10000):
+                 floors=(), require_signature=(), chain: str = "bus/a", clock=now, history_size: int = 10000,
+                 model=None, contracts: dict | None = None, tenancy=None, uri: str = "svc://osa-bus"):
         if not 1 <= checkpoint_every <= 1000 or not 0 < checkpoint_seconds <= 60:
             raise ValueError("§15.3: a checkpoint at least every 1,000 records or 60 seconds")
         self.keystore, self.signer, self.sign_every_record = keystore, signer, sign_every_record
@@ -219,6 +233,9 @@ class Bus:
         self.raised_per_source: Counter = Counter()
         self._since_checkpoint, self._last_checkpoint = 0, _time.monotonic()
         self._n = 0
+        self.model, self.contracts, self.tenancy, self.uri = model, dict(contracts or {}), tenancy, uri
+        self.windows: dict[str, dict] = {}   # digest windows per subscriber (§6.4)
+        self._digests = 0
 
     # -- subscriptions -------------------------------------------------------------------------------------------
 
@@ -287,7 +304,7 @@ class Bus:
         if key in self.seen:  # idempotent publish (§3)
             original_hash, original = self.seen[key]
             differs = original_hash != input_hash
-            d = self._record(env_id, "duplicate", "dropped", input_hash=input_hash,
+            d = self._record(env_id, "duplicate", "dropped", input_hash=input_hash, payload_differs=differs,
                              reason="payload differs from the original" if differs else "same payload as the original")
             return PublishResult(env_id, original.decisions + [d], [], duplicate=True, handling=original.handling)
 
@@ -312,15 +329,25 @@ class Bus:
             if h.signature != "verified":
                 decisions.append(self._record(env_id, "signature", h.signature, input_hash=input_hash))
 
+        tenant = None
+        if self.tenancy is not None:  # §16.1: the publisher's tenant, never what the envelope says
+            osa.pop("tenant", None)
+            tenant = self.tenancy.publisher_tenant(envelope.get("source"))
+            if tenant:
+                osa["tenant"] = tenant
+
         result = PublishResult(env_id, decisions, [], handling=h)
         dlq_reason = None
-        if h.signature == "failed":
+        if self.tenancy is not None and tenant is None:
+            dlq_reason = "no tenant"
+        elif h.signature == "failed":
             dlq_reason = "signature failed"
         elif h.signature != "verified" and any(glob(p, envelope.get("topic")) or glob(p, envelope.get("source"))
                                                for p in self.require_signature):
             dlq_reason = "signature required"
         if dlq_reason:
-            d = self._record(env_id, "drop", "dlq", input_hash=input_hash, reason=f"policy: {dlq_reason}")
+            d = self._record(env_id, "drop", "dlq", input_hash=input_hash, reason=f"policy: {dlq_reason}",
+                             tenant=tenant)
             self._to_dlq(envelope, "policy", dlq_reason, d, repairable=False)
             result.decisions.append(d)
             result.dlq = "policy"
@@ -348,19 +375,133 @@ class Bus:
 
     def _route(self, envelope, h: Handling, input_hash, result: PublishResult):
         env_id = envelope.get("id", "none")
+        tenant = (envelope.get("osa") or {}).get("tenant")
         for name, manifest in self.subscriptions.items():
+            if self.tenancy is not None and not self.tenancy.may_receive(
+                    tenant, envelope.get("topic"), self.tenancy.subscriber_tenant(name)):
+                continue  # §16.1: part of Tier 0; no record, no model
             t0 = self.tier0(manifest, envelope)
             if t0 == "match":
-                delivery = self.delivery(envelope, manifest)
-                self.queues[name].append(delivery)
+                delivery, why = self.delivery(envelope, manifest), "topic match"
+                if (manifest.get("contract") or {}).get("schema"):
+                    delivery, why = self._mediate(envelope, h, manifest, delivery, input_hash, result)
+                if delivery is None:
+                    result.decisions.append(self._record(env_id, "route", "not_delivered", subscriber=name,
+                                                         input_hash=input_hash, reason=why, tenant=tenant))
+                    continue
+                self._queue(name, manifest, delivery, h)
                 result.delivered.append(name)
                 result.decisions.append(self._record(env_id, "route", "delivered", subscriber=name,
-                                                     input_hash=input_hash, reason="topic match"))
+                                                     input_hash=input_hash, reason=why, tenant=tenant))
             elif t0 == "unsure":
                 result.undecided.append(name)
                 why = "strict: Tier 0 only" if h.strict else "needs Tier 1, which this bus does not offer"
                 result.decisions.append(self._record(env_id, "route", "not_delivered", subscriber=name,
-                                                     input_hash=input_hash, reason=why))
+                                                     input_hash=input_hash, reason=why, tenant=tenant))
+
+    # -- schema mediation (§6.2) and repair (§6.5) -----------------------------------------------------------------
+
+    def _contract(self, ref: str) -> dict:
+        if ref not in self.contracts:
+            raise ValueError(f"no contract schema registered as {ref!r}")
+        return self.contracts[ref]
+
+    def _mediate(self, envelope, h: Handling, manifest, delivery, input_hash, result):
+        """Returns (delivery or None, reason)."""
+        name, contract = manifest["subscriber"], manifest["contract"]
+        schema = self._contract(contract["schema"])
+        view = delivery.get("data")
+        needs = bool(contract.get("language")) or contract.get("detail", "full") != "full"
+        fits = _fits(schema, view)
+        if fits and (not needs or h.strict or self.model is None):
+            return delivery, "topic match; data fits the contract"
+        env_id = envelope.get("id", "none")
+        if not h.strict and self.model is not None:
+            out = self.model.transform(view, schema, contract)  # the subscriber's redacted view, never more
+            ok = out is not None and _fits(schema, out)
+            result.decisions.append(self._record(env_id, "transform", "valid" if ok else "invalid", tier=2,
+                                                 subscriber=name, input_hash=input_hash, model=self.model.meta()))
+            if ok:
+                mediated = copy.deepcopy(delivery)
+                mediated["data"] = out
+                mediated.pop("signature", None)
+                return mediated, "topic match; mediated"
+        entry = self._to_dlq(envelope, "schema_mismatch", "data does not fit the contract", None, subscriber=name)
+        proposal = self._repair(entry, "data", view, schema, input_hash, result)
+        if proposal is None:
+            return None, "schema_mismatch: dlq"
+        repaired = copy.deepcopy(delivery)
+        repaired["data"] = proposal
+        repaired.pop("signature", None)
+        repaired.setdefault("osa", {})["kind"] = "repair"
+        return repaired, "topic match; repaired"
+
+    def _repair(self, entry, kind, payload, schema, input_hash, result):
+        """§6.5: at most one automatic attempt, never for strict, secret or failed-signature envelopes."""
+        if not entry["repairable"] or self.model is None:
+            return None
+        proposal = self.model.repair(kind, payload, schema)
+        ok = proposal is not None and _fits(schema, proposal)
+        entry["repair_attempts"] += 1
+        entry["status"] = "repaired" if ok else "open"
+        result.decisions.append(self._record(entry["envelope_id"], "repair", "repaired" if ok else "failed", tier=2,
+                                             subscriber=entry.get("subscriber"), input_hash=input_hash,
+                                             model=self.model.meta()))
+        return proposal if ok else None
+
+    # -- queues and digests (§6.4) ---------------------------------------------------------------------------------
+
+    def _queue(self, name, manifest, delivery, h: Handling):
+        if (manifest.get("delivery") or {}).get("mode") == "digest":
+            w = self.windows.setdefault(name, {"opened": self.clock(), "items": []})
+            w["items"].append((delivery, h))
+        else:
+            self.queues[name].append(delivery)
+
+    def flush(self, at_time: str | None = None, force: bool = False) -> list[str]:
+        """Close every digest window that has run its `digest_window` by `at_time` (or all, with force). Returns the
+        subscribers whose windows closed."""
+        at = at_time or self.clock()
+        closed = []
+        for name, w in list(self.windows.items()):
+            manifest = self.subscriptions.get(name) or {}
+            window = (manifest.get("delivery") or {}).get("digest_window", "5m")
+            if not force and utc(at) < utc(w["opened"]) + duration(window):
+                continue
+            del self.windows[name]
+            self._emit_digest(name, manifest, w["items"], at, window)
+            closed.append(name)
+        return closed
+
+    def _emit_digest(self, name, manifest, items, at, window):
+        covered = [d for d, h in items if not h.strict and h.sensitivity != "secret"]
+        summary = None
+        if covered and self.model is not None:
+            summary = self.model.summarize(covered, (manifest.get("contract") or {}).get("detail", "summary"))
+        if isinstance(summary, str):
+            summary = {"summary": summary, "highlights": []}
+        if not summary:  # no model or no summary: deliver everything on its own
+            for d, _ in items:
+                self.queues[name].append(d)
+            return
+        self._digests += 1
+        ids = [d.get("id") for d in covered]
+        levels = [h.sensitivity for d, h in items if d in covered and h.sensitivity]
+        digest = {"spec": f"osa/{SPEC_VERSION}", "id": f"digest-{self._digests}", "source": self.uri,
+                  "topic": "osa.digest", "time": at,
+                  "data": {"summary": summary.get("summary", ""), "highlights": summary.get("highlights", [])},
+                  "osa": {"kind": "digest", "covers": ids, "window": window}}
+        if levels:
+            digest["labels"] = {"sensitivity": max(levels, key=level)}
+        placed = False
+        for d, _ in items:
+            if d in covered:
+                if not placed:
+                    self.queues[name].append(digest)
+                    placed = True
+            else:
+                self.queues[name].append(d)
+        self._record(digest["id"], "digest", "delivered", tier=2, subscriber=name, covers=ids, model=self.model.meta())
 
     def delivery(self, envelope: dict, manifest: dict) -> dict:
         """The envelope as one subscriber receives it: redacted to its clearance (§6.8); a changed delivery loses the
@@ -381,10 +522,15 @@ class Bus:
 
     # -- read-only tools (§9.1) ----------------------------------------------------------------------------------
 
-    def history_query(self, topics, since=None, until=None, limit=100, subject=None, clearance="pii:none") -> list[dict]:
+    def history_query(self, topics, since=None, until=None, limit=100, subject=None, clearance="pii:none",
+                      tenant=None) -> list[dict]:
+        """§9.1 history. On a bus with tenants, `tenant` is the caller's, and only what it may receive is returned."""
         out = []
         for env in reversed(self.history):
             if not any(glob(p, env.get("topic")) for p in topics):
+                continue
+            if self.tenancy is not None and not self.tenancy.may_receive(
+                    (env.get("osa") or {}).get("tenant"), env.get("topic"), tenant):
                 continue
             if since and env.get("time", "") < since or until and env.get("time", "") > until:
                 continue
@@ -410,14 +556,32 @@ class Bus:
     def dlq_list(self) -> list[dict]:
         return [dict(e) for e in self.dlq if e["status"] == "open"]
 
-    def dlq_resolve(self, entry_id: str, action: str = "discard") -> dict:
-        """Close a DLQ entry. This L0 bus proposes no repairs (§6.5 is L2), so the only action is `discard`."""
-        if action != "discard":
-            raise ValueError("this bus offers no repairs; the only action is discard")
+    def dlq_resolve(self, entry_id: str, action: str = "discard", data=None) -> dict:
+        """Close a DLQ entry (§6.5): `discard`, or `repair` with new `data` for the failed delivery, supplied by a
+        person or the owner agent and validated against the subscriber's contract like any other repair."""
         entry = next(e for e in self.dlq if e["id"] == entry_id)
-        entry["status"] = "discarded"
-        self._record(entry["envelope_id"], "drop", "discarded", reason="dlq entry discarded")
-        return dict(entry)
+        if entry["status"] != "open":
+            raise ValueError(f"entry {entry_id} is {entry['status']}")
+        if action == "discard":
+            entry["status"] = "discarded"
+            self._record(entry["envelope_id"], "drop", "discarded", reason="dlq entry discarded")
+        elif action == "repair":
+            manifest = self.subscriptions.get(entry.get("subscriber") or "")
+            if not manifest or not (manifest.get("contract") or {}).get("schema"):
+                raise ValueError("only a delivery that failed its contract can be repaired here")
+            if not _fits(self._contract(manifest["contract"]["schema"]), data):
+                raise ValueError("the repair does not fit the contract")
+            d = self.delivery(entry["envelope"], manifest)
+            d["data"] = data
+            d.pop("signature", None)
+            d.setdefault("osa", {})["kind"] = "repair"
+            self.queues[manifest["subscriber"]].append(d)
+            entry["status"] = "repaired"
+            self._record(entry["envelope_id"], "repair", "repaired", subscriber=manifest["subscriber"],
+                         reason="repair supplied through dlq_resolve")
+        else:
+            raise ValueError("action is discard or repair")
+        return {k: v for k, v in entry.items() if k != "envelope"}
 
     def erase(self, decision_id: str) -> dict:
         """Replace a record by a tombstone (§15.3). The chain still verifies."""
@@ -432,11 +596,18 @@ class Bus:
 
     # -- audit log -------------------------------------------------------------------------------------------------
 
-    def _to_dlq(self, envelope, cls, reason, decision_id, repairable=True):
-        h = self.handling(envelope)
-        self.dlq.append({"id": f"dlq-{len(self.dlq) + 1}", "envelope_id": envelope.get("id", "none"), "class": cls,
-                         "reason": reason, "decision_id": decision_id, "status": "open",
-                         "repairable": repairable and h.repairable, "envelope": envelope})
+    def _to_dlq(self, envelope, cls, reason, decision_id, repairable=True, subscriber=None) -> dict:
+        try:
+            h_ok = self.handling(envelope).repairable
+        except Exception:  # an envelope too broken to classify is not repaired automatically
+            h_ok = False
+        entry = {"id": f"dlq-{len(self.dlq) + 1}", "envelope_id": envelope.get("id", "none"), "class": cls,
+                 "reason": reason, "decision_id": decision_id, "status": "open", "repair_attempts": 0,
+                 "repairable": repairable and h_ok, "envelope": envelope}
+        if subscriber:
+            entry["subscriber"] = subscriber
+        self.dlq.append(entry)
+        return entry
 
     def _append(self, record: dict) -> dict:
         prev = next((r for r in reversed(self.audit) if r.get("chain") == self.chain), None)

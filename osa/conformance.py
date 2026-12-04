@@ -24,13 +24,16 @@ from . import __version__, spec
 PROTOCOL = "osa-conformance/1"
 LEVELS = ("L0", "L1", "L2")
 # Features each level requires (§10). Everything else is optional: run when declared, skipped otherwise.
-REQUIRED = {"L0": {"schemas", "sensitivity", "tier0"}}
+REQUIRED = {"L0": {"schemas", "sensitivity", "tier0", "idempotency", "clearance", "audit"}}
 REQUIRED["L1"] = REQUIRED["L0"] | {"semantic_routing"}
-REQUIRED["L2"] = REQUIRED["L1"]
+REQUIRED["L2"] = REQUIRED["L1"] | {"mediation", "digests"}
 FEATURES = {
     "schemas": "envelope, subscription and audit schema cases (§3, §4, §8)",
     "sensitivity": "labels.sensitivity and hints.strict handling (§3, 0.3)",
-    "tier0": "Tier 0 routing on the routing fixtures' topic-only subscriptions (§5)",
+    "tier0": "Tier 0 patterns (§5, 0.9) and routing on the routing fixtures' topic-only subscriptions (§5)",
+    "idempotency": "idempotent publish by source and id, with duplicate records (§3, 0.9)",
+    "clearance": "redaction paths and the format-preserving mask per clearance (§6.8, 0.9)",
+    "audit": "route and drop records, input_hash and explain (§8, 0.9)",
     "semantic_routing": "Tier 1 and 2 routing quality on the routing fixtures, reported as precision and recall (§6.1)",
     "label_checks": "deterministic label checks, floors and stricter-only labels (§3, 0.5)",
     "recommendations": "recommendation lifecycle and commands (§6.11, 0.4)",
@@ -40,9 +43,16 @@ FEATURES = {
     "edge": "edge placement and the model manifest (§14, 0.7)",
     "signatures": "signed envelopes and match.signed (§15.1, §15.2, 0.8)",
     "audit_chain": "the hash-chained, signed audit log (§15.3, 0.8)",
+    "mediation": "schema mediation with scripted model answers (§6.2, 0.9)",
+    "digests": "digest windows and what is never summarised (§6.4, 0.9)",
+    "dlq_repair": "one automatic DLQ repair, never for strict or secret envelopes (§6.5, 0.9)",
+    "tenancy": "tenant isolation, shares and budget scopes (§16, 0.9)",
+    "bindings": "transport bindings for Kafka, NATS, Redis Streams and SQS (Appendix C, 0.9)",
 }
 SCHEMA_FEATURE = {"envelope": "schemas", "subscription": "schemas", "audit": "schemas", "stream": "streaming",
-                  "manifest": "edge"}
+                  "manifest": "edge", "tenants": "tenancy"}
+SECTION_FEATURE_V0_9 = {"5": "tier0", "3": "idempotency", "6.8": "clearance", "8": "audit", "6.2": "mediation",
+                        "6.4": "digests", "6.5": "dlq_repair", "16.1": "tenancy", "16.2": "tenancy"}
 RECOMMENDATION = "application/vnd.osa.recommendation+json"
 
 
@@ -60,6 +70,10 @@ def handling_feature(fixture: str, case: dict) -> str:
         return "edge"
     if fixture == "envelopes_v0_8":
         return "audit_chain" if case.get("section") == "15.3" else "signatures"
+    if fixture == "envelopes_v0_9":
+        return SECTION_FEATURE_V0_9.get(case.get("section"), "unknown")
+    if fixture == "bindings_v0_9":
+        return "bindings"
     return "unknown"
 
 

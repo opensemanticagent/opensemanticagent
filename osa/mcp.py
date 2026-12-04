@@ -35,7 +35,8 @@ TOOLS = [
      "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
      "description": "Return an OSA JSON Schema: envelope, subscription (manifest), audit (record), stream (messages), "
                     "metrics, alert, recommendation, notification, claim, requirements, assembly or state "
-                    "(the data of an envelope with that content type), or manifest (the model manifest for edge devices).",
+                    "(the data of an envelope with that content type), manifest (the model manifest for edge devices), "
+                    "or tenants (tenants, shares and budgets).",
      "inputSchema": {"type": "object", "required": ["name"], "properties": {"name": _KINDS}}},
     {"name": "osa_validate",
      "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
