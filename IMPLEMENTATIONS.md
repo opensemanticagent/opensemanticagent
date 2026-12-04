@@ -4,7 +4,7 @@ Implementations of the Open Semantic Agent spec. Add yours with a pull request: 
 
 | Name | Language | Level | Link |
 |---|---|---|---|
-| *Be the first* | | | |
+| Cortex Bus 0.5.0 | Python | L2, plus `dlq_repair` and `streaming`; no bindings | Not public yet. Conformance report: [`conformance/reports/cortex-bus.json`](conformance/reports/cortex-bus.json). Written by the spec's author, so it does not count toward the three independent implementations for 1.0 |
 
 ## Tools
 | Name | What it does | Link |

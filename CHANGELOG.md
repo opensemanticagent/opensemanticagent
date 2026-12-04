@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.1 (package), 2026-12-04
+The package serves spec 0.9 (draft), unchanged.
+- **Fixtures**: the `envelopes_v0_9` repair case `q-1` gave data a deterministic coercion could already fix (`"12.50"`), so a bus that repairs without a model failed it although §6.5 allows that. The case now uses `"twelve fifty"`, which only a model can repair.
+- **Implementations**: Cortex Bus (Python, L2) is listed, with its conformance report in `conformance/reports/cortex-bus.json`. It is the first implementation besides the reference bus.
+
 ## 0.9.0 (package), 2026-12-04
 The package serves spec 0.9 (draft), which includes everything from 0.8. Pull request #35.
 - **Spec 0.9 draft**: everything left on the roadmap that the spec itself can settle.

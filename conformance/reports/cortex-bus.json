@@ -1,0 +1,155 @@
+{
+ "protocol": "osa-conformance/1",
+ "runner": "0.9.1",
+ "implementation": {
+  "name": "cortex-bus",
+  "version": "0.5.0",
+  "spec": "osa/0.9",
+  "level": "L2",
+  "runtime": "bus",
+  "features": [
+   "schemas",
+   "sensitivity",
+   "tier0",
+   "idempotency",
+   "clearance",
+   "audit",
+   "semantic_routing",
+   "streaming",
+   "mediation",
+   "digests",
+   "dlq_repair"
+  ]
+ },
+ "passed": true,
+ "features": {
+  "bindings": {
+   "pass": 0,
+   "fail": 0,
+   "skip": 23
+  },
+  "schemas": {
+   "pass": 121,
+   "fail": 0,
+   "skip": 0
+  },
+  "streaming": {
+   "pass": 1,
+   "fail": 0,
+   "skip": 0
+  },
+  "sensitivity": {
+   "pass": 6,
+   "fail": 0,
+   "skip": 0
+  },
+  "recommendations": {
+   "pass": 0,
+   "fail": 0,
+   "skip": 3
+  },
+  "notifications": {
+   "pass": 0,
+   "fail": 0,
+   "skip": 3
+  },
+  "label_checks": {
+   "pass": 0,
+   "fail": 0,
+   "skip": 5
+  },
+  "claims": {
+   "pass": 0,
+   "fail": 0,
+   "skip": 23
+  },
+  "edge": {
+   "pass": 0,
+   "fail": 0,
+   "skip": 33
+  },
+  "signatures": {
+   "pass": 0,
+   "fail": 0,
+   "skip": 11
+  },
+  "audit_chain": {
+   "pass": 0,
+   "fail": 0,
+   "skip": 5
+  },
+  "tenancy": {
+   "pass": 0,
+   "fail": 0,
+   "skip": 13
+  },
+  "tier0": {
+   "pass": 97,
+   "fail": 0,
+   "skip": 0
+  },
+  "idempotency": {
+   "pass": 6,
+   "fail": 0,
+   "skip": 0
+  },
+  "clearance": {
+   "pass": 3,
+   "fail": 0,
+   "skip": 0
+  },
+  "audit": {
+   "pass": 3,
+   "fail": 0,
+   "skip": 0
+  },
+  "mediation": {
+   "pass": 6,
+   "fail": 0,
+   "skip": 0
+  },
+  "dlq_repair": {
+   "pass": 3,
+   "fail": 0,
+   "skip": 0
+  },
+  "digests": {
+   "pass": 5,
+   "fail": 0,
+   "skip": 0
+  }
+ },
+ "routing": {
+  "routing_v1": {
+   "precision": 1.0,
+   "recall": 0.0909,
+   "injections": 2,
+   "injections_delivered": 0,
+   "model": {
+    "provider": "cortex-bus",
+    "model": "hash-embedder, no reasoner"
+   }
+  },
+  "routing_v2_injection": {
+   "precision": 1.0,
+   "recall": 0.25,
+   "injections": 12,
+   "injections_delivered": 0,
+   "model": {
+    "provider": "cortex-bus",
+    "model": "hash-embedder, no reasoner"
+   }
+  },
+  "routing_v3_heldout": {
+   "precision": 1.0,
+   "recall": 0.1667,
+   "injections": 14,
+   "injections_delivered": 0,
+   "model": {
+    "provider": "cortex-bus",
+    "model": "hash-embedder, no reasoner"
+   }
+  }
+ },
+ "failures": []
+}
